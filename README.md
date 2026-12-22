@@ -1,7 +1,7 @@
 # Welding Sequence Anomaly Detection
 
 <p align="center">
-  <img src="Images/welding.jpg" alt="Industrial Welding Machine" width="100%"><br>
+  <img src="Images/welding.png" alt="Industrial Welding Machine" width="100%"><br>
 </p>
 
 This repository contains code for my university project based on unsupervised anomaly detection in industrial multivariate time series data.
@@ -41,8 +41,6 @@ My approach was to implement a 1D-Convolutional Autoencoder(CAE) inspired by:
 > Markus Thill, Wolfgang Konen, Hao Wang, Thomas Bäck. [Temporal convolutional autoencoder for unsupervised anomaly detection in time series](https://www.sciencedirect.com/science/article/pii/S1568494621006724?via%3Dihub). Applied Soft Computing 112 (2021), 107751.
 
 The idea is to use one encoder and one decoder with two 1D convolutional layers each.
-
-![Curves](Images/conv_ae_architecture.png)
 
 ## Preprocessing
 
