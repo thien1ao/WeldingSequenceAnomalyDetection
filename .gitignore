@@ -11,3 +11,5 @@ __pycache__/
 .virtual_documents/
 .vscode/
 results/
+
+changes.txt
