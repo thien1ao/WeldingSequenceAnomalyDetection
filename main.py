@@ -1,18 +1,14 @@
 import hydra
 from omegaconf import DictConfig, OmegaConf
 
-import train
-from plot_manager import plot_all
+from src.evaluation.evaluation import run_experiment
 
 
-@hydra.main(config_path=".", config_name="config", version_base="1.3")
+@hydra.main(config_path="config", config_name="config", version_base="1.3")
 def main(cfg: DictConfig):
     cfg = OmegaConf.to_container(cfg, resolve=True)
 
-    if cfg["mode"] in ("train", "all"):
-        train.run(cfg)
-    if cfg["mode"] in ("plot", "all"):
-        plot_all(cfg, show=cfg["show"])
+    run_experiment(cfg)
 
 
 if __name__ == "__main__":
