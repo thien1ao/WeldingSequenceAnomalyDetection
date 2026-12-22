@@ -1,0 +1,109 @@
+data:
+  data_glob: "./data_raw/EV__*.parquet"
+  cache_dir: "cache"
+  ein: "[72_1]S7-Schweißmaschine - Schweißen EIN (M215_0)"
+
+preprocessing:
+  n_samples: 2000
+  resampler: linear
+  validation_frac: 0.2
+  random_state: 0
+
+augment:
+  enabled: false
+  fraction: 0.03
+  types: [spike, dropout, level_shift, drift, stuck, noise]
+  magnitudes: [1.0, 2.0, 4.0]
+  random_state: 0
+  seeds: [0, 1, 2, 3, 4]       # one augmented run per seed; null -> only random_state
+
+experiment:
+  resamplers: [linear]
+  detectors: [PCA, IsolationForest, KNN, LOF, ConvAE]
+  top_k: 20
+  output_dir: outputs
+  save_models: true
+  checkpoint_dir: checkpoints
+  grouping:
+    n_clusters: 2
+    fit_per_group: false
+    random_state: 0
+
+evaluation:
+  output_dir: "assets/"
+  threshold: 3
+  n_reconstructions: 8
+  best_run:
+    n_samples: 600
+    latent: 4
+  
+detectors:
+  PCA:
+    n_components: 10
+    standardize: true
+    random_state: 0
+  KNN:
+    n_neighbors: 10
+    method: largest
+    metric: euclidean
+    standardize: true
+    n_jobs: -1
+  IsolationForest:
+    n_estimators: 200
+    max_samples: auto
+    max_features: 1.0
+    random_state: 0
+    n_jobs: -1
+  LOF:
+    n_neighbors: 20
+    metric: euclidean
+    standardize: true
+    n_jobs: -1
+  LSTMAE:
+    seq_len: ${preprocessing.n_samples}
+    hidden_size: 64
+    latent: 16
+    num_layers: 1
+    dropout: 0.0
+    standardize: true
+    epochs: 50
+    batch_size: 32
+    lr: 1.0e-3
+    weight_decay: 1.0e-4
+    grad_clip: 1.0
+    seed: 0
+    device: auto
+    validation_frac: ${preprocessing.validation_frac}
+    patience: 10
+  ConvAE:
+    seq_len: ${preprocessing.n_samples}
+    hidden_channels: 32
+    latent_channels: 4
+    kernel_size: 5
+    epochs: 100
+    batch_size: 32
+    lr: 1.0e-3
+    weight_decay: 1.0e-3
+    grad_clip: 1.0
+    seed: 0
+    device: auto
+    validation_frac: ${preprocessing.validation_frac}
+    patience: 10
+  USAD:
+    seq_len: ${preprocessing.n_samples}
+    window_size: 12
+    stride: 6
+    aggregate: max
+    alpha: 1.0
+    beta: 0.0
+    hidden_size: 128
+    latent: 32
+    epochs: 30
+    batch_size: 256
+    lr: 1.0e-3
+    weight_decay: 0.0
+    grad_clip: 1.0
+    seed: 0
+    device: auto
+    validation_frac: ${preprocessing.validation_frac}
+    patience: 5
