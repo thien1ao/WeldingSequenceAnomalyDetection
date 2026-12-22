@@ -1,4 +1,4 @@
-data/
+data_raw/
 cache/
 
 outputs/
@@ -10,6 +10,4 @@ presentation/
 __pycache__/
 .virtual_documents/
 .vscode/
-# Hydra run logs
-outputs/
-multirun/
+results/
