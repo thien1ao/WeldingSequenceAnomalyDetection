@@ -54,16 +54,6 @@ An overview of the model architecture is shown below:
 
 ![ConvAE](Images/ConvAE.png)
 
-## Baselines
-
-| Name | Hyperparameters |
-|:---|---:|
-| **PCA** | $n_{\text{components}} = 10$ |
-| **IF** | $n_{\text{trees}} = 200$, $n_{\text{samples}} = 256$ |
-| **KNN** | $k = 10$, largest distance |
-| **LOF** | $k = 20$ |
-| **LSTMAE** | $n_{\text{layers}} = 1$, hidden size $= 64$, latent size $= 16$ |
-
 ## Preprocessing
 
 Before implementation in order to have a lower computation cost, preprocessing was applied on each time series:
@@ -72,7 +62,7 @@ Before implementation in order to have a lower computation cost, preprocessing w
 - **Feature selection**: Features that do not describe the welding process itself (e.g. material properties and setpoints) are excluded manually, leaving 25 features.
 - **Resampling**: Each sequence is divided into `N = 400` equal time bins, and the maximum of each bin is kept (`bin_max`).
 
-> The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds. I compared 
+> The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds using baseline algorithms (see Implementation in `models/`)
 
 ## Detection Strategy
 
