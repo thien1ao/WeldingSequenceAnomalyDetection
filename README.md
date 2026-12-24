@@ -40,6 +40,8 @@ Note that the dataset was provided by Salzgitter Flachstahl GmbH and is not part
 My approach was to implement a 1D-Convolutional Autoencoder(CAE) inspired by:
 > Markus Thill, Wolfgang Konen, Hao Wang, Thomas Bäck. [Temporal convolutional autoencoder for unsupervised anomaly detection in time series](https://www.sciencedirect.com/science/article/pii/S1568494621006724?via%3Dihub). Applied Soft Computing 112 (2021), 107751.
 
+![ConvAE](Images/ConvAE.png)
+
 The idea is to use one encoder and one decoder with two 1D convolutional layers each.
 
 ## Preprocessing
