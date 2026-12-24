@@ -5,7 +5,6 @@ import pandas as pd
 import polars as pl
 
 from src.data.preprocess import get_numeric_features, segment_by_state, normalize, build_resampled_df
-from src.resample.resamplers_wrapper import Pool
 
 
 def cache_path(data_cfg, pp_cfg):

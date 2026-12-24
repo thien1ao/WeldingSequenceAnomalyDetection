@@ -2,12 +2,12 @@ import numpy as np
 from src.resample import resamplers
 
 
-Pool = ['linear', 'nearest', 'akima', 'cubic', 'bin_mean', 'bin_max']
+POOL = ['linear', 'nearest', 'akima', 'cubic', 'bin_mean', 'bin_max']
 
 
 def run(method, t, values, N):
-    if method not in Pool:
-        raise ValueError(f"Unknown resampler '{method}', available: {Pool}")
+    if method not in POOL:
+        raise ValueError(f"Unknown resampler '{method}', available: {POOL}")
     fn_to_call = globals()[f'run_{method}']
     return fn_to_call(t, values, N)
 
@@ -15,19 +15,21 @@ def run(method, t, values, N):
 def run_per_feature(t, values, N, fn):
     t = np.asarray(t, dtype=float)
     t_new = np.linspace(t[0], t[-1], N)
+
     out = np.zeros((values.shape[1], N))
 
     for j in range(values.shape[1]):
         mask = np.isfinite(values[:, j])
-        tj, idx = np.unique(t[mask], return_index=True)
-        yj = values[mask, j][idx]
+        t_j, idx = np.unique(t[mask], return_index=True)
+        y_j = values[mask, j][idx]
 
-        if len(tj) == 0:
+        if len(t_j) == 0:
             continue
-        if len(tj) == 1:
-            out[j] = yj[0]
+        if len(t_j) == 1:
+            out[j] = y_j[0]
             continue
-        out[j] = fn(tj, yj, np.clip(t_new, tj[0], tj[-1]))
+
+        out[j] = fn(t_j, y_j, np.clip(t_new, t_j[0], t_j[-1]))
 
     return out
 

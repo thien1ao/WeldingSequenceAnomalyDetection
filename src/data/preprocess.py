@@ -18,6 +18,13 @@ def split_sequences(df, features):
     return out
 
 
+def drop_features(df, features, patterns):
+    patterns = [p.lower() for p in patterns]
+    kept = [f for f in features if not any(p in f.lower() for p in patterns)]
+    columns = [c for c in df.columns if c.rsplit("_t_", 1)[0] in set(kept)]
+    return df[columns], kept
+
+
 def load_sequences(lf, sequence_ids, features):
     df = lf.filter(pl.col("seq_id").is_in(sequence_ids)).collect(engine="streaming")
     return split_sequences(df, features)

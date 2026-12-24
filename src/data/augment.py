@@ -1,14 +1,14 @@
 import numpy as np
 import pandas as pd
 
+COLUMNS = ["type", "feature", "magnitude", "start", "length"]
 
-LABEL_COLUMNS = ["type", "feature", "magnitude", "start", "length"]
 
+def sample_segment(rng, n_samples, min_length_frac, max_length_frac):
+    segment_duration = int(n_samples * rng.uniform(min_length_frac, max_length_frac))
+    segment_duration = max(1, segment_duration)
 
-def _segment(rng, T, min_frac, max_frac):
-    length = max(1, int(T * rng.uniform(min_frac, max_frac)))
-    start = int(rng.integers(0, T - length + 1))
-    return start, length
+    return rng.integers(0, n_samples - segment_duration + 1), segment_duration
 
 
 def _sign(rng):
@@ -16,48 +16,48 @@ def _sign(rng):
 
 
 def spike(x, rng, m):
-    """ Short impulse on 1-3 points, e.g. current spike """
-    length = int(rng.integers(1, 4))
+    """ Short impulse: 1-3 ms, short spike: 2-10 ms """
+    length = int(rng.integers(1, 11))
     start = int(rng.integers(0, len(x) - length + 1))
     x[start:start + length] += _sign(rng) * m
     return start, length
 
 
 def dropout(x, rng, m):
-    """ Segment of 5-10% drops below the sequence minimum, e.g. arc interruption """
-    start, length = _segment(rng, len(x), 0.05, 0.10)
+    """ 5-10% dropout below min """
+    start, length = sample_segment(rng, len(x), 0.05, 0.1)
     x[start:start + length] = x.min() - m
     return start, length
 
 
 def level_shift(x, rng, m):
-    """ Segment of 10-30% shifted up or down, e.g. change of operating point """
-    start, length = _segment(rng, len(x), 0.10, 0.30)
+    """ 10-30% baseline shift """
+    start, length = sample_segment(rng, len(x), 0.10, 0.3)
     x[start:start + length] += _sign(rng) * m
     return start, length
 
 
 def drift(x, rng, m):
-    """ Linear ramp from 0 to +-m over the whole sequence, e.g. heating """
+    """ Linear baseline drift """
     x += np.linspace(0.0, _sign(rng) * m, len(x))
     return 0, len(x)
 
 
 def stuck(x, rng, m):
-    """ Segment of 10-30% frozen at its first value, e.g. stuck sensor (magnitude unused) """
-    start, length = _segment(rng, len(x), 0.10, 0.30)
+    """ 10-30% freeze """
+    start, length = sample_segment(rng, len(x), 0.10, 0.3)
     x[start:start + length] = x[start]
     return start, length
 
 
 def noise(x, rng, m):
-    """ Gaussian noise with std m on a segment of 10-30%, e.g. interference """
-    start, length = _segment(rng, len(x), 0.10, 0.30)
+    """ Gaussian noise with std m  """
+    start, length = sample_segment(rng, len(x), 0.10, 0.3)
     x[start:start + length] += rng.normal(0.0, m, length)
     return start, length
 
 
-INJECTORS = {
+AUGMENTATIONS = {
     "spike": spike,
     "dropout": dropout,
     "level_shift": level_shift,
@@ -67,30 +67,35 @@ INJECTORS = {
 }
 
 
-def inject_anomalies(X, seq_ids, features, seq_len, cfg):
-    """
-    Injects one anomaly into a random fraction of sequences.
-    X [N, F*T] --> (X_aug [N, F*T], labels DataFrame indexed by seq_id with LABEL_COLUMNS)
-    """
-    unknown = set(cfg["types"]) - set(INJECTORS)
-    if unknown:
-        raise ValueError(f"Unknown anomaly types {sorted(unknown)}, available: {list(INJECTORS)}")
+def apply_augmentation(type, x, rng, m):
+    try:
+        augmentation = AUGMENTATIONS[type]
+    except KeyError:
+        raise ValueError(f"Unknow augmentation type")
 
+    return augmentation(x, rng, m)
+ 
+
+def augment(x, seq_ids, features, seq_len, cfg):
     rng = np.random.default_rng(cfg["random_state"])
-    X = np.array(X, dtype=float).reshape(len(X), len(features), seq_len)
+    x = np.asarray(x, dtype=float).reshape(len(x), len(features), seq_len).copy() # [N, F, T]
 
-    n_inject = int(round(cfg["fraction"] * len(X)))
-    rows = rng.choice(len(X), n_inject, replace=False)
+    n_aug = int(round(cfg["fraction"] * len(x)))
+    rows = rng.choice(len(x), n_aug, replace=False)
+    
+    n_features = min(cfg["n_features"], len(features)) # number of features to augment pro sequence
 
     labels = []
+
     for row in rows:
-        kind = str(rng.choice(cfg["types"]))
+        type_= str(rng.choice(cfg["types"]))
         magnitude = float(rng.choice(cfg["magnitudes"]))
-        f = int(rng.integers(len(features)))
 
-        start, length = INJECTORS[kind](X[row, f], rng, magnitude)   # view -> modified in place
-        labels.append({"seq_id": seq_ids[row], "type": kind, "feature": features[f],
-                       "magnitude": magnitude, "start": start, "length": length})
+        for idx in rng.choice(len(features), n_features, replace=False):
+            start, length = apply_augmentation(type_, x[row, idx], rng, magnitude)
 
-    labels = pd.DataFrame(labels, columns=["seq_id", *LABEL_COLUMNS]).set_index("seq_id")
-    return X.reshape(len(X), -1), labels
+            labels.append({"seq_id": seq_ids[row], "type": type_, "feature": features[idx],
+                        "magnitude": magnitude, "start": start, "length": length})
+
+    labels = pd.DataFrame(labels, columns=["seq_id", *COLUMNS]).set_index("seq_id")
+    return x.reshape(len(x), -1), labels # [N, F*T]

@@ -3,7 +3,7 @@ import itertools
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr, kendalltau
-from sklearn.metrics import roc_auc_score, average_precision_score
+from sklearn.metrics import roc_auc_score, average_precision_score, precision_recall_fscore_support
 
 
 # ===================
@@ -107,3 +107,8 @@ def detection_metrics(y_true, scores, k=20):
         metrics["pr_baseline"] = n_pos / len(y_true) # random detector
 
     return metrics
+
+
+def threshold_metrics(y_true, y_pred):
+    precision, recall, f1, _ = precision_recall_fscore_support(y_true, y_pred, average="binary", zero_division=0)
+    return {"precision": precision, "recall": recall, "f1": f1, "n_flagged": y_pred.sum()}
