@@ -1,25 +1,7 @@
 import numpy as np
-from scipy import interpolate, signal
-
 
 def linear(t, y, t_new):
     return np.interp(t_new, t, y)
-
-
-def nearest(t, y, t_new):
-    return interpolate.interp1d(t, y, kind='nearest')(t_new)
-
-
-def akima(t, y, t_new):
-    if len(t) < 3:
-        return linear(t, y, t_new)
-    return interpolate.Akima1DInterpolator(t, y)(t_new)
-
-
-def cubic(t, y, t_new):
-    if len(t) < 4:
-        return linear(t, y, t_new)
-    return interpolate.CubicSpline(t, y)(t_new)
 
 
 def bin_mean(t, y, t_new):

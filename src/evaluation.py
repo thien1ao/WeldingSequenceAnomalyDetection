@@ -7,7 +7,7 @@ import pandas as pd
 from src import model_wrapper
 from src.data.preprocess import drop_features
 from src.data.augment import augment
-from src.data.dataset import build_dataset
+from src.data.dataset import build_dataset, load_normalized
 from src.utils.evaluation_utility import save_resampler_metrics, scores_cache_path, augment_enabled, augment_seeds, augment_seeds_cfg
 from src.helpers import cluster_and_relable_by_size
 from src.utils.metric_utility import save_metrics, save_detection_metrics, save_detection_metrics_summary
@@ -39,27 +39,28 @@ def evaluate_resampler(cfg, method, out_dir, tag=None):
 
     if scores_path.exists():
         scores = pd.read_parquet(scores_path)
-        if cfg["augment"]:
+        if augment_enabled(cfg):
             augmented = pd.read_csv(augmented_path, index_col="seq_id")
 
     else:
         pp_cfg = scores_path_cfg["preprocessing"]
         df, features = build_dataset(cfg["data"], pp_cfg)
         df, features = drop_features(df, features, cfg["data"]["exclude"])
-
         X = df.to_numpy()
-        if augment_enabled(cfg):
-            X, augmented = augment(X, df.index, features, pp_cfg["n_samples"], cfg["augment"])
-            augmented.to_csv(augmented_path)
 
         grouping = exp_cfg["grouping"]
         groups = cluster_and_relable_by_size(X, grouping["n_clusters"], grouping["random_state"])
+
+        if augment_enabled(cfg):
+            lf = load_normalized(cfg["data"])
+            X, augmented = augment(X, df.index, features, lf, method, pp_cfg["n_samples"], cfg["augment"])
+            augmented.to_csv(augmented_path)
 
         scores = run_detectors(X, df.index, groups, exp_cfg["detectors"], cfg["detectors"], grouping["fit_per_group"])
         scores.to_parquet(scores_path)
         scores_path.with_suffix(".json").write_text(json.dumps(scores_path_cfg, indent=2, default=str))
 
-    save_metrics(scores, label, exp_cfg["top_k"], cfg["evaluation"]["threshold"], out_dir)
+    save_metrics(scores, label, exp_cfg["top_k"], exp_cfg["threshold"], out_dir)
 
     if augmented is not None:
         report = save_detection_metrics(scores, augmented, label, out_dir)

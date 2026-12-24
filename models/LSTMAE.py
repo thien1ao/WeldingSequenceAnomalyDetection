@@ -1,5 +1,5 @@
+import torch
 import torch.nn as nn
-
 from src.utils.torch_utility import PyTorchUtils
 
 
@@ -30,3 +30,17 @@ class LSTMAE(PyTorchUtils):
         """ [N, F*T] --> [N, T, F] """
         x = self._reshape(x).transpose(0, 2, 1)
         return self.to_tensor((x - self.mu_) / self.sigma_)
+
+    @torch.no_grad()
+    def reconstruct(self, x):
+        self.net_.eval()
+        x = self._prepare_input(x)
+        loader = torch.utils.data.DataLoader(x, batch_size=self.batch_size)
+        x_hat = torch.cat([self.net_(self.to_device(b)).cpu() for b in loader])
+
+        return x.numpy().transpose(0, 2, 1), x_hat.numpy().transpose(0, 2, 1)
+        
+        
+    
+
+    

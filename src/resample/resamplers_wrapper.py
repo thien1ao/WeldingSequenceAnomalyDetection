@@ -2,7 +2,7 @@ import numpy as np
 from src.resample import resamplers
 
 
-POOL = ['linear', 'nearest', 'akima', 'cubic', 'bin_mean', 'bin_max']
+POOL = ['linear', 'bin_mean', 'bin_max']
 
 
 def run(method, t, values, N):
@@ -36,18 +36,6 @@ def run_per_feature(t, values, N, fn):
 
 def run_linear(t, values, N):
     return run_per_feature(t, values, N, resamplers.linear)
-
-
-def run_nearest(t, values, N):
-    return run_per_feature(t, values, N, resamplers.nearest)
-
-
-def run_akima(t, values, N):
-    return run_per_feature(t, values, N, resamplers.akima)
-
-
-def run_cubic(t, values, N):
-    return run_per_feature(t, values, N, resamplers.cubic)
 
 
 def run_bin_mean(t, values, N):

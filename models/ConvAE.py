@@ -1,3 +1,4 @@
+import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -41,3 +42,12 @@ class ConvAE(PyTorchUtils):
         """ [N, F*T] --> [N, F, T] """
         x = self._reshape(x)
         return self.to_tensor((x - self.mu_[:, None]) / self.sigma_[:, None])
+
+    @torch.no_grad()
+    def reconstruct(self, x):
+        self.net_.eval()
+        x = self._prepare_input(x)
+        loader = torch.utils.data.DataLoader(x, batch_size=self.batch_size)
+        x_hat = torch.cat([self.net_(self.to_device(b)).cpu() for b in loader])
+
+        return x.numpy(), x_hat.numpy()

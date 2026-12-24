@@ -276,3 +276,45 @@ def plot_scree(X, cfg, max_components=50, path=None):
 
     _save(fig, path)
     return fig
+
+
+def plot_anomaly(x, x_hat, features, title, n_features=3, path=None):
+    err = (x - x_hat) ** 2
+    order = np.argsort(err.mean(1))[::-1]
+    t = np.linspace(0, 100, x.shape[1])
+
+    fig, axes = plt.subplots(n_features + 1, 1, figsize=(12, 2.2 * n_features + 4), sharex=True,
+                             layout="constrained", height_ratios=[1] * n_features + [2])
+
+    for ax, f in zip(axes, order[:n_features]):
+        ax.plot(t, x[f], color="steelblue", lw=1, label="signal")
+        ax.plot(t, x_hat[f], color="darkorange", lw=1, label="reconstruction")
+        ax.fill_between(t, x[f], x_hat[f], color="red", alpha=0.25, label="error")
+        ax.set_title(f"{features[f][-60:]} | MSE={err[f].mean():.2f}", fontsize=9)
+        ax.set_ylabel("std")
+    axes[0].legend(fontsize=8, ncol=3)
+
+    ax = axes[-1]
+
+    im = ax.imshow(err[order], aspect="auto", cmap="Reds", interpolation="nearest",
+                   extent=[0, 100, len(order), 0], vmin=0, vmax=np.percentile(err, 99))
+    ax.set_yticks(np.arange(len(order)) + 0.5, [features[f][-35:] for f in order], fontsize=6)
+    ax.set_xlabel("% of weld")
+    fig.colorbar(im, ax=ax, label="squared error", extend="max")
+
+    fig.suptitle(title)
+    _save(fig, path)
+    return fig
+
+
+def plot_anomalies(x, x_hat, z, features, seq_ids, top_k=5, n_features=3, out_dir=None):
+    z = np.asarray(z)
+    if out_dir is not None:
+        Path(out_dir).mkdir(parents=True, exist_ok=True)
+
+    figs = []
+    for i in np.argsort(z)[::-1][:top_k]:
+        path = None if out_dir is None else Path(out_dir) / f"anomaly_seq{seq_ids[i]}.png"
+        title = f"seq {seq_ids[i]}, robust z = {z[i]:.1f}"
+        figs.append(plot_anomaly(x[i], x_hat[i], features, title, n_features, path))
+    return figs

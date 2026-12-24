@@ -112,3 +112,20 @@ def detection_metrics(y_true, scores, k=20):
 def threshold_metrics(y_true, y_pred):
     precision, recall, f1, _ = precision_recall_fscore_support(y_true, y_pred, average="binary", zero_division=0)
     return {"precision": precision, "recall": recall, "f1": f1, "n_flagged": y_pred.sum()}
+
+
+# ==========
+# Aggegation
+# ==========
+
+
+def top_anomaly_mean(x, k):
+    return np.sort(x, 1)[:, -k:].mean(1)
+
+
+def aggregate(err, method, k=5, eps=1e-6):
+    """[N, F, T] --> [N,] """
+    if method == "q95_top5":
+        feature_err = np.quantile(err, 0.95, exis=2)
+        return top_anomaly_mean(feature_err / (np.median(feature_err, axis=0) + eps), k)
+        

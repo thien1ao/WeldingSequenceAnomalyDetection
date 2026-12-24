@@ -1,6 +1,9 @@
 import numpy as np
 import pandas as pd
 
+from src.data.preprocess import load_sequences
+from src.resample import resamplers_wrapper
+
 COLUMNS = ["type", "feature", "magnitude", "start", "length"]
 
 
@@ -76,26 +79,33 @@ def apply_augmentation(type, x, rng, m):
     return augmentation(x, rng, m)
  
 
-def augment(x, seq_ids, features, seq_len, cfg):
+def augment(x, seq_ids, features, lf, method, n_samples, cfg):
     rng = np.random.default_rng(cfg["random_state"])
-    x = np.asarray(x, dtype=float).reshape(len(x), len(features), seq_len).copy() # [N, F, T]
+    x = np.asarray(x, dtype=float)
 
     n_aug = int(round(cfg["fraction"] * len(x)))
     rows = rng.choice(len(x), n_aug, replace=False)
-    
-    n_features = min(cfg["n_features"], len(features)) # number of features to augment pro sequence
+    n_features = min(cfg["n_features"], len(features))
 
+    sequences = load_sequences(lf, [int(seq_ids[row]) for row in rows], features)
     labels = []
 
     for row in rows:
+        seq_id = seq_ids[row]
+        t, values = sequences[seq_id]
+        values = values.copy()
+
         type_= str(rng.choice(cfg["types"]))
         magnitude = float(rng.choice(cfg["magnitudes"]))
 
         for idx in rng.choice(len(features), n_features, replace=False):
-            start, length = apply_augmentation(type_, x[row, idx], rng, magnitude)
+            start, length = apply_augmentation(type_, values[:, idx], rng, magnitude)
 
-            labels.append({"seq_id": seq_ids[row], "type": type_, "feature": features[idx],
+            labels.append({"seq_id": seq_id, "type": type_, "feature": features[idx],
                         "magnitude": magnitude, "start": start, "length": length})
 
+        x[row] = resamplers_wrapper.run(method, t, values, n_samples).ravel()
+
     labels = pd.DataFrame(labels, columns=["seq_id", *COLUMNS]).set_index("seq_id")
-    return x.reshape(len(x), -1), labels # [N, F*T]
+
+    return x, labels

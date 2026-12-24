@@ -7,6 +7,10 @@ from src.metrics import agreement_matrix
 from ..helpers import scores_to_ranks, get_detectors, validate_sequence_indices, augment_enabled, subdir
 
 
+# ============
+# Augmentation
+# ============
+
 def augment_enabled(cfg):
     return cfg["augment"]["enabled"]
 
@@ -36,6 +40,10 @@ def save_resampler_metrics(scores_by_method, top_k, out_dir):
         metrics.to_csv(subdir(out_dir, "metrics") / f"resamplers_{detector}.csv")
 
 
+# =======
+# Caching
+# =======
+
 def scores_cache_path(cfg, method, out_dir):
     exp_cfg = cfg["experiment"]
 
@@ -53,3 +61,14 @@ def scores_cache_path(cfg, method, out_dir):
 
     return subdir(out_dir, "scores") / f"scores_{method}_N_{n_samples}_{sha256}.parquet", scores_path_cfg
 
+
+def scores_by_type(run_cfg, method, scores, detectors, out_dir):
+    path, _ = scores_cache_path(run_cfg, method, out_dir)
+    labels = pd.read_csv(path.with_name(f"{path.stem}_augment.csv"), index_col="seq_id")
+    types = labels.groupby(level=0)["type"].first()
+
+    ranks = scores_to_ranks(scores)
+    clean = ranks.drop(index=types.index)
+
+    return pd.concat([pd.DataFrame({"detector": d, "type": types.values, "auc": [(clean[d] < r).mean() 
+                    for r in ranks.loc[types.index, d]]}) for d in detectors])
