@@ -8,31 +8,40 @@ This repository contains code for my university project based on unsupervised an
 
 The data set is provided by **Salzgitter Flachstahl GmbH** and consists of the measures of the welding machine, recorded over 14 days (one Parquet file per day). Each file contains 63 signals sampled at 1 kHz, which yields time series measured at in total $1.8 \cdot 10^9$ time points.
 
-Note that the dataset was provided by Salzgitter Flachstahl GmbH and is not part of this repository, as it may not be shared.
+> Note: Due to GitHub restrictions and as it may not be included, the dataset is not part of this repository.
 
 ## Repository Structure
 
 ```text
 .
 ├── main.py                            # Entry point
-├── config.yaml                        # Configuration
-├── data.py                            # Preprocessing
-├── model.py                           # ConvAE architecture
-├── train.py                           # Training loop
-├── util.py                            # Utils
-├── plot_manager.py                    # Visualisation
 ├── requirements.txt
+├── config/
+│   └── config.yaml                    # Configuration
 │
-├── data/                              # Parquet files (not included)
-├── cache/                            
-├── models/
-│   └── N_*/
-│       └── models_latent*/
-│           ├── conv_ae_seed*.pt       # Model checkpoints
-│           ├── history.json           # Train/val params
-│           └── preprocessing.npz      # Standardisation params
-├── assets/                            
-├── Images/                            # README Images
+├── models/                            # PCA, IsolationForest, KNN, LOF, ConvAE, LSTMAE
+│
+├── src/
+│   ├── data/
+│   │   ├── dataset.py                 # Loading and caching
+│   │   ├── preprocess.py              # Sequence extraction, standardisation, ...
+│   │   └── augment.py                 # Augmentations
+|   |
+│   ├── resample/                      # Resampling methods
+│   ├── utils/                         # Training loop, evaluation and metric utils
+│   ├── model_wrapper.py               # Common Interface
+│   ├── evaluation.py                  # Experiment pipeline
+│   ├── metrics.py                     # Metrics and thresholds
+│   ├── helpers.py                     # Grouping and rank helpers
+│   └── plotting.py                    # Visualisation
+│
+├── notebooks/
+|
+├── data_raw/                          # Parquet files (not included)
+├── cache/                             # Preprocessed data (generated)
+├── outputs/                           # Scores and results (generated)
+├── assets/                            # Result plots
+└── Images/                            # README images
 ```
 
 ## Model
@@ -40,18 +49,29 @@ Note that the dataset was provided by Salzgitter Flachstahl GmbH and is not part
 My approach was to implement a 1D-Convolutional Autoencoder(CAE) inspired by:
 > Markus Thill, Wolfgang Konen, Hao Wang, Thomas Bäck. [Temporal convolutional autoencoder for unsupervised anomaly detection in time series](https://www.sciencedirect.com/science/article/pii/S1568494621006724?via%3Dihub). Applied Soft Computing 112 (2021), 107751.
 
+An overview of the model architecture is shown below:
+
 ![ConvAE](Images/ConvAE.png)
 
-The idea is to use one encoder and one decoder with two 1D convolutional layers each.
+## Baselines
+
+| Name | Hyperparameters |
+|:---|---:|
+| **PCA** | $n_{\text{components}} = 10$ |
+| **IF** | $n_{\text{trees}} = 200$, $n_{\text{samples}} = 256$ |
+| **KNN** | $k = 10$, largest distance |
+| **LOF** | $k = 20$ |
+| **LSTMAE** | $n_{\text{layers}} = 1$, hidden size $= 64$, latent size $= 16$ |
 
 ## Preprocessing
 
 Before implementation in order to have a lower computation cost, preprocessing was applied on each time series:
-- **Sequence extraction**: Consecutive time intervals during which the `welding ON` signal is active are grouped into individual welding sequences, resulting in 383 sequences.
-- **Standardisation**: Each feature is z-score standardised. Constant features are removed.
-- **Resampling**: Each sequence is resampled to a fixed number of `N_SAMPLES` using linear interpolation.
+- **Sequence extraction**: Consecutive time intervals during which the signal is active are grouped into individual welding sequences, resulting in 383 sequences.
+- **Standardisation**: Each feature is standardised, and constant features are removed.
+- **Feature selection**: Features that do not describe the welding process itself (e.g. material properties and setpoints) are excluded manually, leaving 25 features.
+- **Resampling**: Each sequence is divided into `N = 400` equal time bins, and the maximum of each bin is kept (`bin_max`).
 
-Then those sequences are split into training (80\%) and validation (20\%) sets.
+> The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds. I compared 
 
 ## Detection Strategy
 
