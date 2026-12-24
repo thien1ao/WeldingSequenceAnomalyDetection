@@ -66,35 +66,39 @@ Before implementation in order to have a lower computation cost, preprocessing w
 
 ## Detection Strategy
 
-Given an input sequence $X \in \mathbb{R}^{F \times N}$ ($F$ features, $N$ time steps) and its reconstruction $\hat{X}$, then the error is measured:
+Let $X \in \mathbb{R}^{F \times N}$ be an input sequence ($F$ features, $N$ time steps) and $\hat{X}$ its reconstruction. The squared error is
 
 $$
-\text{MSE}(X) = \frac{1}{F \cdot N} \sum_{i=1}^{F} \sum_{j=1}^{N} \left(X_{i,j} - \hat{X}_{i,j}\right)^2
+E_{i,j} = \left(X_{i,j} - \hat{X}_{i,j}\right)^2
 $$
 
-To reduce the influence of random weight initialisation, 5 models with different seeds are trained and their errors are averaged:
+Averaging $E$ over all features and time steps (MSE) hides anomalies that affect only a few features. Therefore, the error is aggregated in three steps:
+
+1. For each feature $i$, take the 95th percentile of the error over time:
 
 $$
-s(X) = \frac{1}{5} \sum_{k=1}^{5} \text{MSE}_k(X)
+q_i(X) = Q_{0.95}\left(E_{i,1}, \dots, E_{i,N}\right)
 $$
 
-Resulting scores are strongly right-skewed. Therefore to reduce skew; calculate robust z-scores on log-transformed errors: 
+2. Divide it by the median of this feature over all sequences, so that features that are hard to reconstruct do not dominate:
 
-<details>
-<summary>Score Distribution</summary>
+$$
+r_i(X) = \frac{q_i(X)}{\mathrm{median}(q_i)}
+$$
 
-![Model Architecture](assets/scores_N600_latent4.png)
-</details>
+3. Average the 5 largest values:
+
+$$
+s(X) = \frac{1}{5} \sum_{i \in \mathrm{top5}} r_i(X)
+$$
+
+The scores are right-skewed, so robust z-scores are computed on the log-transformed scores, separately for each of the two groups found by k-means:
 
 $$
 z(X) = \frac{\log s(X) - \mathrm{median}(\log s)}{1.4826 \cdot \mathrm{MAD}(\log s)}
 $$
 
-The decision rule is:
-
-$$
-\text{anomaly} = z(X) > 3
-$$
+A sequence is flagged as an anomaly if $z(X) > 3$.
 
 ## Training and Validation Loss
 
