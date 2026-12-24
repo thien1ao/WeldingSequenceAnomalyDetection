@@ -19,28 +19,29 @@ The data set is provided by **Salzgitter Flachstahl GmbH** and consists of the m
 ├── config/
 │   └── config.yaml                    # Configuration
 │
-├── models/                            # PCA, IsolationForest, KNN, LOF, ConvAE, LSTMAE
+├── models/                            # Anomaly detection algorithms
 │
 ├── src/
 │   ├── data/
 │   │   ├── dataset.py                 # Loading and caching
-│   │   ├── preprocess.py              # Sequence extraction, standardisation, ...
+│   │   ├── preprocess.py              # Standardization and feature extraction
 │   │   └── augment.py                 # Augmentations
 |   |
 │   ├── resample/                      # Resampling methods
-│   ├── utils/                         # Training loop, evaluation and metric utils
+│   ├── utils/     
+|   |                                  # Training loop, evaluation and metric utils
 │   ├── model_wrapper.py               # Common Interface
 │   ├── evaluation.py                  # Experiment pipeline
 │   ├── metrics.py                     # Metrics and thresholds
 │   ├── helpers.py                     # Grouping and rank helpers
 │   └── plotting.py                    # Visualisation
 │
-├── notebooks/
+├── notebooks/                         # Exploratory analysis and reproducibility
 |
 ├── data_raw/                          # Parquet files (not included)
 ├── cache/                             # Preprocessed data (generated)
 ├── outputs/                           # Scores and results (generated)
-├── assets/                            # Result plots
+├── assets/                            # Generated plots 
 └── Images/                            # README images
 ```
 
