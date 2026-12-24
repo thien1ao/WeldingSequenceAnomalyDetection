@@ -7,3 +7,6 @@ PyYAML
 torch>=2.6
 tqdm
 matplotlib
+scipy
+hydra-core
+omegaconf
