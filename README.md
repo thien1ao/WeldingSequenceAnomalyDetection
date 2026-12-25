@@ -73,11 +73,9 @@ The Huber loss is given by:
 $$
 L_\delta(\hat{y}, y) =
 \begin{cases}
-\frac{1}{2}(y-\hat{y})^2
-& |y-\hat{y}| \leq \delta \\[8pt]
-\delta\left(|y-\hat{y}|-\frac{\delta}{2}\right)
-& \text{otherwise}
-\end{cases}:W
+\frac{1}{2}(y-\hat{y})^2, & |y-\hat{y}| \leq \delta \\
+\delta\left(|y-\hat{y}|-\frac{\delta}{2}\right), & \text{otherwise}
+\end{cases}
 $$
 
 ## Training and Validation Loss
