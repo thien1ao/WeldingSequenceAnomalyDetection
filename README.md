@@ -66,39 +66,8 @@ Before implementation in order to have a lower computation cost, preprocessing w
 
 ## Detection Strategy
 
-Let $X \in \mathbb{R}^{F \times N}$ be an input sequence ($F$ features, $N$ time steps) and $\hat{X}$ its reconstruction. The squared error is
+The mean squared error (MSE) is the most commonly used loss function for anomaly detection. However it could be strong influenced by anomalies in training data due to its penalty. Therefore more robust loss functions such as the Huber loss or mean absolute error (MAE), may be preferable.
 
-$$
-E_{i,j} = \left(X_{i,j} - \hat{X}_{i,j}\right)^2
-$$
-
-Averaging $E$ over all features and time steps (MSE) hides anomalies that affect only a few features. Therefore, the error is aggregated in three steps:
-
-1. For each feature $i$, take the 95th percentile of the error over time:
-
-$$
-q_i(X) = Q_{0.95}\left(E_{i,1}, \dots, E_{i,N}\right)
-$$
-
-2. Divide it by the median of this feature over all sequences, so that features that are hard to reconstruct do not dominate:
-
-$$
-r_i(X) = \frac{q_i(X)}{\mathrm{median}(q_i)}
-$$
-
-3. Average the 5 largest values:
-
-$$
-s(X) = \frac{1}{5} \sum_{i \in \mathrm{top5}} r_i(X)
-$$
-
-The scores are right-skewed, so robust z-scores are computed on the log-transformed scores, separately for each of the two groups found by k-means:
-
-$$
-z(X) = \frac{\log s(X) - \mathrm{median}(\log s)}{1.4826 \cdot \mathrm{MAD}(\log s)}
-$$
-
-A sequence is flagged as an anomaly if $z(X) > 3$.
 
 ## Training and Validation Loss
 
