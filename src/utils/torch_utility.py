@@ -3,6 +3,28 @@ import random
 
 import numpy as np
 import torch
+import torch.nn.functional as F
+
+
+LOSSES = ("mse", "mae", "rmse", "huber")
+
+
+def reconstruction_loss(x_hat, x, loss="mse", delta=1.0):
+    """ Error per sequence: [N, F, T] --> [N,] """
+    if loss == "mse":
+        return ((x_hat - x) ** 2).mean(dim=(1, 2))
+
+    if loss == "mae":
+        return (x_hat - x).abs().mean(dim=(1, 2))
+
+    if loss == "rmse":
+        # eps: gradient of sqrt is infinite at 0
+        return torch.sqrt(((x_hat - x) ** 2).mean(dim=(1, 2)) + 1e-12)
+
+    if loss == "huber":
+        return F.huber_loss(x_hat, x, reduction="none", delta=delta).mean(dim=(1, 2))
+
+    raise ValueError(f"Unknown loss '{loss}', available: {LOSSES}")
 
 
 class PyTorchUtils:
@@ -17,6 +39,11 @@ class PyTorchUtils:
         self.grad_clip = cfg["grad_clip"]
         self.patience = cfg["patience"]
         self.seed = cfg["seed"]
+        self.loss = cfg.get("loss", "mse")
+        self.huber_delta = cfg.get("huber_delta", 1.0)
+
+        if self.loss not in LOSSES:
+            raise ValueError(f"Unknown loss '{self.loss}', available: {LOSSES}")
 
         device = cfg["device"]
         if device == "auto":
@@ -73,7 +100,7 @@ class PyTorchUtils:
         return self
 
     def _fit_loop(self, train_epoch, val_loss):
-        print(f"=== {self.model_name}, seed {self.seed} ===")
+        print(f"=== {self.model_name}, loss {self.loss}, seed {self.seed} ===")
 
         self.history_ = {"train": [], "val": []}
         best_loss, best_epoch, best_weights = np.inf, 0, None
@@ -113,7 +140,7 @@ class PyTorchUtils:
         return total / n
 
     def _reconstruction_error(self, batch):
-        return ((self.net_(batch) - batch) ** 2).mean(dim=(1, 2))
+        return reconstruction_loss(self.net_(batch), batch, self.loss, self.huber_delta)
 
     @torch.no_grad()
     def _score(self, x):

@@ -127,6 +127,3 @@ def save_detection_metrics_summary(res_by_seed, method, out_dir):
     summary = aggregate_metrics(res_by_seed, metrics)
     summary.to_csv(out_dir / f"detection_metrics_{method}_summary.csv")
     return summary
-
-
-# TODO add q95 min max aggregations 

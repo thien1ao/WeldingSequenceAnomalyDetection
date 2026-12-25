@@ -55,6 +55,7 @@ detectors:
     standardize: true
     n_jobs: -1
   LSTMAE:
+    # optional: loss: mse | mae | rmse | huber (default mse), huber_delta: 1.0
     seq_len: ${preprocessing.n_samples}
     hidden_size: 64
     latent: 16
@@ -71,6 +72,7 @@ detectors:
     validation_frac: ${preprocessing.validation_frac}
     patience: 10
   ConvAE:
+    # optional: loss: mse | mae | rmse | huber (default mse), huber_delta: 1.0
     seq_len: ${preprocessing.n_samples}
     hidden_channels: 32
     latent_channels: 4

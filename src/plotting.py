@@ -31,7 +31,11 @@ def _save(fig, path):
         fig.savefig(path, dpi=150, bbox_inches="tight")
 
 
-def plot_loss(history, val_history, best_epoch=None, log_scale=False):
+# ========
+# Training
+# ========
+
+def plot_loss(history, val_history, best_epoch=None, log_scale=False, loss="MSE"):
     fig = plt.figure(figsize=(7, 4), layout="constrained")
     ax = fig.add_subplot()
     epochs = range(1, len(history) + 1)
@@ -42,8 +46,9 @@ def plot_loss(history, val_history, best_epoch=None, log_scale=False):
 
     if best_epoch is not None:
         ax.axvline(best_epoch, color="gray", ls="--", label="Best epoch")
+
     ax.set_xlabel("Epoch")
-    ax.set_ylabel("Loss (MSE)")
+    ax.set_ylabel(f"Loss ({loss})")
     ax.set_title("Loss per epoch")
     if log_scale:
         ax.set_yscale("log")
@@ -52,13 +57,18 @@ def plot_loss(history, val_history, best_epoch=None, log_scale=False):
     return fig
 
 
+# ==========
+# Evaluation
+# ==========
+
 def plot_roc(y_true, scores):
-    fpr, tpr, _ = roc_curve(y_true, scores)
+    fp, tp, _ = roc_curve(y_true, scores)
     auc = roc_auc_score(y_true, scores)
 
     fig, ax = plt.subplots(figsize=(5, 5), layout="constrained")
-    ax.plot(fpr, tpr, lw=2, label=f"Detector (AUC = {auc:.2f})")
+    ax.plot(fp, tp, lw=2, label=f"Detector (AUC = {auc:.2f})")
     ax.plot([0, 1], [0, 1], color="gray", ls="--", label="Random (AUC = 0.50)")
+    
     ax.set_xlabel("False positive rate")
     ax.set_ylabel("True positive rate")
     ax.set_title("ROC curve")
@@ -75,6 +85,7 @@ def plot_precision_recall(y_true, scores):
     fig, ax = plt.subplots(figsize=(5, 5), layout="constrained")
     ax.step(recall, precision, where="post", lw=2, label=f"Detector (PR-AUC = {ap:.2f})")
     ax.axhline(baseline, color="gray", ls="--", label=f"Random (PR-AUC = {baseline:.2f})")
+
     ax.set_xlabel("Recall")
     ax.set_ylabel("Precision")
     ax.set_title("Precision-recall curve")
@@ -94,6 +105,7 @@ def plot_threshold(y_true, z, k=3):
     ax.plot(ks, recall, lw=2, color="#f47230", label="Recall")
     ax.plot(ks, f1, lw=2, color="black", label="F1")
     ax.axvline(k, color="gray", ls="--", label=f"Current threshold (k = {k})")
+
     ax.set_xlabel("Threshold k (median + k * MAD)")
     ax.set_ylabel("Score")
     ax.set_title("Precision, recall and F1 by threshold")
@@ -102,11 +114,11 @@ def plot_threshold(y_true, z, k=3):
     ax.grid(alpha=0.3)
     return fig
 
-# ===========================
-# PCA, LOF, Isoalation Forest
-# ===========================
+# =================================
+# PCA, LOF, Isoalation Foresth, KNN 
+# =================================
 
-def _project_2d(X, standardize):
+def project_2d(X, standardize):
     X = StandardScaler().fit_transform(X) if standardize else X
     pca = SklearnPCA(n_components=2, random_state=0)
     return pca.fit_transform(X), pca.explained_variance_ratio_
@@ -126,13 +138,14 @@ def _plot_levels(model, X, cfg, title, top_k, grid_size, path):
     is_top[np.argsort(scores)[-top_k:]] = True
 
 
-    X_2d, var = _project_2d(X, cfg.get("standardize", False))
+    X_2d, var = project_2d(X, cfg.get("standardize", False))
     model_2d = model({**cfg, "standardize": False}).fit(X_2d)
 
     low, high = X_2d.min(axis=0), X_2d.max(axis=0)
     pad = 0.1 * (high - low)
     xx, yy = np.meshgrid(np.linspace(low[0] - pad[0], high[0] + pad[0], grid_size),
                          np.linspace(low[1] - pad[1], high[1] + pad[1], grid_size))
+
     Z = model_2d.decision_function(np.c_[xx.ravel(), yy.ravel()]).reshape(xx.shape)
 
     fig, ax = plt.subplots(figsize=(8, 6))
@@ -164,7 +177,7 @@ def plot_pca(X, cfg, top_k=20, path=None):
     order = np.argsort(scores)
     top = order[-top_k:]
 
-    X_2d, var = _project_2d(X, cfg["standardize"])
+    X_2d, var = project_2d(X, cfg["standardize"])
 
     fig, ax = plt.subplots(figsize=(8, 6))
     points = ax.scatter(*X_2d[order].T, c=scores[order], cmap="Blues", edgecolor="k", 
@@ -197,6 +210,37 @@ def plot_score_hist(scores, detector, k=3, percentile=95, bins=50, path=None):
         ax.set_yscale("log")
         ax.set(title=f"{detector}, group {group} (N={len(values)})", xlabel="score", ylabel="count")
         ax.legend()
+
+    _save(fig, path)
+    return fig
+
+
+def plot_error_hist(errors, bins=40, path=None):
+    """ errors: {loss: (error per sequence, y_true)}, normal vs. synthetic anomalies """
+    fig, axes = plt.subplots(2, int(np.ceil(len(errors) / 2)), figsize=(11, 7), squeeze=False, layout="constrained")
+
+    for ax in axes.flat[len(errors):]:
+        ax.set_visible(False)
+
+    for ax, (loss, (values, y_true)) in zip(axes.flat, errors.items()):
+        values, y_true = np.asarray(values, dtype=float), np.asarray(y_true, dtype=bool)
+        edges = np.geomspace(values.min(), values.max(), bins + 1)
+
+        for mask, color, label in [(~y_true, "#2a78d6", "normal"), (y_true, "#eb6834", "synthetic anomaly")]:
+            group = values[mask]
+            weights = np.full(len(group), 100 / len(group))
+            ax.hist(group, bins=edges, weights=weights, histtype="stepfilled", color=color, alpha=0.3)
+            ax.hist(group, bins=edges, weights=weights, histtype="step", color=color, lw=2, label=f"{label} (n={len(group)})")
+            ax.axvline(np.median(group), color=color, ls="--", lw=1.5)
+
+        ax.set_xscale("log")
+        ax.set(title=loss.upper(), xlabel=f"{loss.upper()} per sequence (log scale)", ylabel="% of class")
+        ax.grid(alpha=0.2)
+        ax.spines[["top", "right"]].set_visible(False)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncols=2, frameon=False)
+    fig.suptitle("Reconstruction error by training loss (dashed: median)")
 
     _save(fig, path)
     return fig
@@ -292,6 +336,7 @@ def plot_anomaly(x, x_hat, features, title, n_features=3, path=None):
         ax.fill_between(t, x[f], x_hat[f], color="red", alpha=0.25, label="error")
         ax.set_title(f"{features[f][-60:]} | MSE={err[f].mean():.2f}", fontsize=9)
         ax.set_ylabel("std")
+
     axes[0].legend(fontsize=8, ncol=3)
 
     ax = axes[-1]
