@@ -66,17 +66,25 @@ Before implementation in order to have a lower computation cost, preprocessing w
 
 ## Detection Strategy
 
-The mean squared error (MSE) is one of the most commonly used loss functions for anomaly detection. However, it can be strongly influenced by anomalous observations in the training data due to its quadratic penalty. Therefore, more robust loss functions, such as the Huber loss may be preferable.
+The mean squared error (MSE) is one of the most commonly used loss functions for anomaly detection. However, it can be strongly influenced by anomalous observations in the training data due to its quadratic penalty.  Therefore, I also investigated the mean absolute error (MAE), the root mean squared error (RMSE) and the Huber loss:
 
 The Huber loss is given by:
 
 $$
-L_\delta(\hat{y}, y) =
+l_\delta(\hat{y}, y) =
 \begin{cases}
 \frac{1}{2}(y-\hat{y})^2, & |y-\hat{y}| \leq \delta \\
 \delta\left(|y-\hat{y}|-\frac{\delta}{2}\right), & \text{otherwise}
 \end{cases}
 $$
+
+The pointwise errors are averaged over all features and time stpes, which yields one anomaly score $s_i$ per sequence. The scores are then converted to robust z-scores:
+
+$$
+z_i = \frac{s_i - \text{median}(s)}{1.4826 \cdot \text{MAD}(s)}
+$$
+
+A sequence is flagged as anomalous if $z_i \geq 3$. The median and the MAD are used instead of the mean and standard deviation because they are less affected by the anomalies themselves.
 
 ## Training and Validation Loss
 

@@ -31,9 +31,9 @@ def _save(fig, path):
         fig.savefig(path, dpi=150, bbox_inches="tight")
 
 
-# ========
-# Training
-# ========
+# ===================
+# Training-Validation
+# ===================
 
 def plot_loss(history, val_history, best_epoch=None, log_scale=False, loss="MSE"):
     fig = plt.figure(figsize=(7, 4), layout="constrained")
@@ -57,9 +57,9 @@ def plot_loss(history, val_history, best_epoch=None, log_scale=False, loss="MSE"
     return fig
 
 
-# ==========
-# Evaluation
-# ==========
+# =========================
+# ROC, Threshold, PR-Recall
+# =========================
 
 def plot_roc(y_true, scores):
     fp, tp, _ = roc_curve(y_true, scores)
@@ -113,6 +113,7 @@ def plot_threshold(y_true, z, k=3):
     fig.legend(loc="outside lower center", ncols=2)
     ax.grid(alpha=0.3)
     return fig
+
 
 # =================================
 # PCA, LOF, Isoalation Foresth, KNN 
@@ -190,9 +191,9 @@ def plot_pca(X, cfg, top_k=20, path=None):
     return fig, ax, scores
 
 
-# ==========================
-# Scree sulhoutte Score hist
-# ==========================
+# ============================
+# Scree, sulhoutte, Score hist
+# ============================
 
 def plot_score_hist(scores, detector, k=3, percentile=95, bins=50, path=None):
     groups = scores.groupby(GROUP)[detector]
@@ -210,37 +211,6 @@ def plot_score_hist(scores, detector, k=3, percentile=95, bins=50, path=None):
         ax.set_yscale("log")
         ax.set(title=f"{detector}, group {group} (N={len(values)})", xlabel="score", ylabel="count")
         ax.legend()
-
-    _save(fig, path)
-    return fig
-
-
-def plot_error_hist(errors, bins=40, path=None):
-    """ errors: {loss: (error per sequence, y_true)}, normal vs. synthetic anomalies """
-    fig, axes = plt.subplots(2, int(np.ceil(len(errors) / 2)), figsize=(11, 7), squeeze=False, layout="constrained")
-
-    for ax in axes.flat[len(errors):]:
-        ax.set_visible(False)
-
-    for ax, (loss, (values, y_true)) in zip(axes.flat, errors.items()):
-        values, y_true = np.asarray(values, dtype=float), np.asarray(y_true, dtype=bool)
-        edges = np.geomspace(values.min(), values.max(), bins + 1)
-
-        for mask, color, label in [(~y_true, "#2a78d6", "normal"), (y_true, "#eb6834", "synthetic anomaly")]:
-            group = values[mask]
-            weights = np.full(len(group), 100 / len(group))
-            ax.hist(group, bins=edges, weights=weights, histtype="stepfilled", color=color, alpha=0.3)
-            ax.hist(group, bins=edges, weights=weights, histtype="step", color=color, lw=2, label=f"{label} (n={len(group)})")
-            ax.axvline(np.median(group), color=color, ls="--", lw=1.5)
-
-        ax.set_xscale("log")
-        ax.set(title=loss.upper(), xlabel=f"{loss.upper()} per sequence (log scale)", ylabel="% of class")
-        ax.grid(alpha=0.2)
-        ax.spines[["top", "right"]].set_visible(False)
-
-    handles, labels = axes[0, 0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside lower center", ncols=2, frameon=False)
-    fig.suptitle("Reconstruction error by training loss (dashed: median)")
 
     _save(fig, path)
     return fig
@@ -322,6 +292,10 @@ def plot_scree(X, cfg, max_components=50, path=None):
     return fig
 
 
+# ===============
+# Reconstructions
+# ===============
+
 def plot_anomaly(x, x_hat, features, title, n_features=3, path=None):
     err = (x - x_hat) ** 2
     order = np.argsort(err.mean(1))[::-1]
@@ -363,3 +337,34 @@ def plot_anomalies(x, x_hat, z, features, seq_ids, top_k=5, n_features=3, out_di
         title = f"seq {seq_ids[i]}, robust z = {z[i]:.1f}"
         figs.append(plot_anomaly(x[i], x_hat[i], features, title, n_features, path))
     return figs
+
+
+def plot_error_hist(errors, bins=40, path=None):
+    """ errors: {loss: (error per sequence, y_true)}, normal vs. synthetic anomalies """
+    fig, axes = plt.subplots(2, int(np.ceil(len(errors) / 2)), figsize=(11, 7), squeeze=False, layout="constrained")
+
+    for ax in axes.flat[len(errors):]:
+        ax.set_visible(False)
+
+    for ax, (loss, (values, y_true)) in zip(axes.flat, errors.items()):
+        values, y_true = np.asarray(values, dtype=float), np.asarray(y_true, dtype=bool)
+        edges = np.geomspace(values.min(), values.max(), bins + 1)
+
+        for mask, color, label in [(~y_true, "#2a78d6", "normal"), (y_true, "#eb6834", "synthetic anomaly")]:
+            group = values[mask]
+            weights = np.full(len(group), 100 / len(group))
+            ax.hist(group, bins=edges, weights=weights, histtype="stepfilled", color=color, alpha=0.3)
+            ax.hist(group, bins=edges, weights=weights, histtype="step", color=color, lw=2, label=f"{label} (n={len(group)})")
+            ax.axvline(np.median(group), color=color, ls="--", lw=1.5)
+
+        ax.set_xscale("log")
+        ax.set(title=loss.upper(), xlabel=f"{loss.upper()} per sequence (log scale)", ylabel="% of class")
+        ax.grid(alpha=0.2)
+        ax.spines[["top", "right"]].set_visible(False)
+
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncols=2, frameon=False)
+    fig.suptitle("Reconstruction error by training loss (dashed: median)")
+
+    _save(fig, path)
+    return fig
