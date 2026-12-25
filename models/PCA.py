@@ -8,6 +8,7 @@ class PCA():
         self.n_components = cfg["n_components"]
         self.standardize = cfg["standardize"]
         self.random_state = cfg["random_state"]
+        self.seq_len = cfg["seq_len"]
         self.model_name = 'PCA'
 
     def _transform(self, x):
@@ -29,3 +30,9 @@ class PCA():
 
     def decision_function(self, x):
         return self._score(self._transform(x))
+
+    def reconstruct(self, x):
+        x = self._transform(x)
+        x_hat = self.pca_.inverse_transform(self.pca_.transform(x))
+        shape = (len(x), -1, self.seq_len)
+        return x.reshape(shape), x_hat.reshape(shape)

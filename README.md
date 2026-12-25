@@ -66,7 +66,17 @@ Before implementation in order to have a lower computation cost, preprocessing w
 
 ## Detection Strategy
 
-The mean squared error (MSE) is the most commonly used loss function for anomaly detection. However it could be strong influenced by anomalies in training data due to its penalty. Therefore more robust loss functions such as the Huber loss or mean absolute error (MAE), may be preferable.
+The mean squared error (MSE) is one of the most commonly used loss functions for anomaly detection. However, it can be strongly influenced by anomalous observations in the training data due to its quadratic penalty. Therefore, more robust loss functions, such as the Huber loss may be preferable.
+
+The Huber loss is given by:
+
+$$
+l_{\delta}(\hat{y}, y) =
+\begin{cases}
+\frac{1}{2}(y-\hat{y})^2, & \text{if } |y-\hat{y}| < \delta, \\[6pt]
+\delta \left(|y-\hat{y}| - \frac{1}{2}\delta\right), & \text{otherwise}.
+\end{cases}
+$$
 
 
 ## Training and Validation Loss

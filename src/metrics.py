@@ -126,6 +126,11 @@ def top_anomaly_mean(x, k):
 def aggregate(err, method, k=5, eps=1e-6):
     """[N, F, T] --> [N,] """
     if method == "q95_top5":
-        feature_err = np.quantile(err, 0.95, exis=2)
+        feature_err = np.quantile(err, 0.95, axis=2)
         return top_anomaly_mean(feature_err / (np.median(feature_err, axis=0) + eps), k)
-        
+
+    if method == "log_top5":
+        feature_err = np.log(err.mean(axis=2) + eps)
+        return top_anomaly_mean(feature_err - np.median(feature_err, axis=0), k)
+
+    raise ValueError(f"Unknown aggregation '{method}'")
