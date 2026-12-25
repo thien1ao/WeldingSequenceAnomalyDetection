@@ -54,6 +54,21 @@ An overview of the model architecture is shown below:
 
 ![ConvAE](Images/ConvAE.png)
 
+## Baselines 
+
+The ConvAE is compared with four classical methods and one additional deep learning model. For classical methods, each sequence is flattened into a single vector of size `features * N`.
+
+| Method | Description |
+|---|---|
+| **PCA** | Projects data onto a lower-dimensional hyperplane, with significant deviations from this plane indicating potential outliers. |
+| **KNN** | Assigns anomaly scores based on the distance of an instance to its k-th nearest neighbour. |
+| **LOF** | Calculates anomaly scores by comparing local density with that of neighbouring instances. |
+| **Isolation Forest** | Constructs binary trees in which shorter path lengths from the root indicate a higher likelihood of an anomaly. |
+| **LSTM Autoencoder** | Uses Long Short-Term Memory (LSTM) networks to model temporal dependencies and detect anomalies through reconstruction errors. |
+
+> The descriptions of the baseline methods are quoted from the TSB-AD benchmark:
+> Qinghua Liu, John Paparrizos. [The Elephant in the Room: Towards A Reliable Time-Series Anomaly Detection Benchmark](https://github.com/TheDatumOrg/TSB-AD). NeurIPS 2024. 
+
 ## Preprocessing
 
 Before implementation in order to have a lower computation cost, preprocessing was applied on each time series:
@@ -62,7 +77,7 @@ Before implementation in order to have a lower computation cost, preprocessing w
 - **Feature selection**: Features that do not describe the welding process itself (e.g. material properties and setpoints) are excluded manually, leaving 25 features.
 - **Resampling**: Each sequence is divided into `N = 400` equal time bins, and the maximum of each bin is kept (`bin_max`).
 
->The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds using baseline algorithms (see Implementation in `models/`).
+>The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds using baseline algorithms.
 
 ## Detection Strategy
 
@@ -86,6 +101,23 @@ $$
 
 A sequence is flagged as anomalous if $z_i \geq 3$. The median and the MAD are used instead of the mean and standard deviation because they are less affected by the anomalies themselves.
 
+## Performance Evaluation Metrics 
+
+Since the dataset contains no labels, synthetic anomalies were injected into 10 % of the sequences. Each sequence recieved one anomaly type, applied to 5 randomly chosen features before resampling. Six types are used to model typical faults in sensor signals, such as short disturbances, signal loss, gradual drift and frozen sensors (see implementation in `src/data/augment.py`). The magnitude `m` is draw from {1, 2, 4} and is given in standard deviations of the feature.
+
+With true positives (TP), false positives (FP) and false negatives (FN), the metrics are defined as:
+
+$$
+\text{Precision} = \frac{TP}{TP + FP}, \qquad
+\text{Recall} = \frac{TP}{TP + FN}
+$$
+
+To evaluate the ranking performance independently of a fixed decision threshold, **PR-AUC** (main metric), **ROC-AUC** and **Precision@K** with K = 20 are reported.
+
+## Experimental Environment and Training Details
+
+Both the ConvAE and the LSTM Autoencoder are implemented in PyTorch and were trained on an AMD Radeon RX 6600 GPU.
+
 ## Training and Validation Loss
 
 ![Curves](assets/curves.png)
@@ -105,17 +137,3 @@ For the final configuration, I chose N=600 and latent=4. The smaller bottleneck 
 ![Results](assets/signals_N600_latent4.png)
 
 Most flagged sequences are grouped together and represent changes in operating conditions: the dominant signal is shifted by a constant offset. Only seq 212–214 don't follow this pattern. Here, the z-score increases steadily (3.0 --> 4.3 --> 5.5) which points to a gradual drift that builds up over three consecutive welds rather than a sudden change in settings.
-
-## Further Work
-
-- **Training on cleaned data:** Remove flagged sequences and evaluate models reconstruction quality.
-
-- **Data augmentation:** Experiment with time-series augmentation techniques (scaling, shifting, rotation).
-
-- **Baseline comparison:** Benchmark against other methods (Isolation Forest, PCA, LSTM Autoencoder).
-
-- **Feature engineering:** Include sequence duration as an additional feature.
-
-
-
-

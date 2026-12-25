@@ -7,10 +7,6 @@ from src.metrics import agreement_matrix
 from ..helpers import scores_to_ranks, get_detectors, validate_sequence_indices, augment_enabled, subdir
 
 
-# ============
-# Augmentation
-# ============
-
 def augment_enabled(cfg):
     return cfg["augment"]["enabled"]
 
@@ -39,10 +35,6 @@ def save_resampler_metrics(scores_by_method, top_k, out_dir):
         metrics = pd.concat({"spearman": spearman, "kendall": kendall, f"top{top_k}_overlap": overlap})
         metrics.to_csv(subdir(out_dir, "metrics") / f"resamplers_{detector}.csv")
 
-
-# =======
-# Caching
-# =======
 
 def scores_cache_path(cfg, method, out_dir):
     exp_cfg = cfg["experiment"]

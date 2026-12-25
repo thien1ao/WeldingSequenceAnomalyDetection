@@ -118,7 +118,6 @@ def threshold_metrics(y_true, y_pred):
 # Aggegation
 # ==========
 
-
 def top_anomaly_mean(x, k):
     return np.sort(x, 1)[:, -k:].mean(1)
 
