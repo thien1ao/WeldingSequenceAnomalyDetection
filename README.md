@@ -8,7 +8,9 @@ This repository contains code for my university project based on unsupervised an
 
 The data set is provided by **Salzgitter Flachstahl GmbH** and consists of the measures of the welding machine, recorded over 14 days (one Parquet file per day). Each file contains 63 signals sampled at 1 kHz, which yields time series measured at in total $1.8 \cdot 10^9$ time points.
 
-> Note: Due to GitHub restrictions and as it may not be included, the dataset is not part of this repository.
+> [!NOTE]
+> Due to GitHub restrictions and as it may not be included, the dataset is not part of this repository.
+
 
 ## Repository Structure
 
@@ -56,7 +58,7 @@ An overview of the model architecture is shown below:
 
 ## Baselines 
 
-The ConvAE is compared with four classical methods and one additional deep learning model. For classical methods, each sequence is flattened into a single vector of size `features * N`.
+The ConvAE is compared with four classical methods and one additional deep learning model. 
 
 | Method | Description |
 |---|---|
@@ -77,6 +79,7 @@ Before implementation in order to have a lower computation cost, preprocessing w
 - **Feature selection**: Features that do not describe the welding process itself (e.g. material properties and setpoints) are excluded manually, leaving 25 features.
 - **Resampling**: Each sequence is divided into `N = 400` equal time bins, and the maximum of each bin is kept (`bin_max`).
 
+> [!IMPORTANT]
 >The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds using baseline algorithms.
 
 ## Detection Strategy
