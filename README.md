@@ -71,13 +71,14 @@ The mean squared error (MSE) is one of the most commonly used loss functions for
 The Huber loss is given by:
 
 $$
-l_{\delta}(\hat{y}, y) =
+L_\delta(\hat{y}, y) =
 \begin{cases}
-\frac{1}{2}(y-\hat{y})^2, & \text{if } |y-\hat{y}| < \delta, \\[6pt]
-\delta \left(|y-\hat{y}| - \frac{1}{2}\delta\right), & \text{otherwise}.
-\end{cases}
+\frac{1}{2}(y-\hat{y})^2
+& |y-\hat{y}| \leq \delta \\[8pt]
+\delta\left(|y-\hat{y}|-\frac{\delta}{2}\right)
+& \text{otherwise}
+\end{cases}:W
 $$
-
 
 ## Training and Validation Loss
 
