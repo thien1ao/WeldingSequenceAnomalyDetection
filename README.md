@@ -62,7 +62,7 @@ Before implementation in order to have a lower computation cost, preprocessing w
 - **Feature selection**: Features that do not describe the welding process itself (e.g. material properties and setpoints) are excluded manually, leaving 25 features.
 - **Resampling**: Each sequence is divided into `N = 400` equal time bins, and the maximum of each bin is kept (`bin_max`).
 
-<span style="color: purple;">The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds using baseline algorithms (see Implementation in `models/`).</span>
+>The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds using baseline algorithms (see Implementation in `models/`).
 
 ## Detection Strategy
 
