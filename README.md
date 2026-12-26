@@ -89,29 +89,6 @@ Before implementation in order to have a lower computation cost, preprocessing w
 
 </details>
 
-## Detection Strategy
-
-### Loss Function
-
-The mean squared error (MSE) is one of the most commonly used loss functions for anomaly detection. However, it can be strongly influenced by anomalous observations in the training data due to its quadratic penalty.  Therefore, I also investigated the mean absolute error (MAE), the root mean squared error (RMSE) and the Huber loss:
-
-The Huber loss is given by:
-
-$$
-l_\delta(\hat{y}, y) =
-\begin{cases}
-\frac{1}{2}(y-\hat{y})^2, & |y-\hat{y}| \leq \delta \\
-\delta\left(|y-\hat{y}|-\frac{\delta}{2}\right), & \text{otherwise}
-\end{cases}
-$$
-
-The pointwise errors are averaged over all features and time stpes, which yields one anomaly score $s_i$ per sequence. The scores are then converted to robust z-scores:
-
-$$
-z_i = \frac{s_i - \text{median}(s)}{1.4826 \cdot \text{MAD}(s)}
-$$
-
-A sequence is flagged as anomalous if $z_i \geq 3$. The median and the MAD are used instead of the mean and standard deviation because they are less affected by the anomalies themselves.
 
 ## Performance Evaluation Metrics 
 
@@ -125,6 +102,47 @@ $$
 $$
 
 To evaluate the ranking performance independently of a fixed decision threshold, **PR-AUC** (main metric), **ROC-AUC** and **Precision@K** with K = 20 are reported.
+
+## Experimental Environment and Training Details
+
+Both the ConvAE and the LSTM Autoencoder are implemented in PyTorch 2.7.1 with ROCm 6.3 and were trained on an AMD Radeon RX 6600 GPU. The models are optimized with AdamW with MSE loss 
+
+## Detection Strategy
+
+### Loss Functions
+
+The mean squared error (MSE) is one of the most commonly used loss functions for anomaly detection. However, it can be strongly influenced by anomalous observations in the training data due to its quadratic penalty.  Therefore, I also investigated the mean absolute error (MAE), the root mean squared error (RMSE) and the Huber loss.
+
+The Huber loss is given by:
+
+$$
+l_\delta(\hat{y}, y) =
+\begin{cases}
+\frac{1}{2}(y-\hat{y})^2, & |y-\hat{y}| \leq \delta \\
+\delta\left(|y-\hat{y}|-\frac{\delta}{2}\right), & \text{otherwise}
+\end{cases}
+$$
+
+The histograms below show the reconstruction error per sequence, pooled over 10 augmentation seeds. The y-axis shows the percentage of sequences within each class, and the x-axis is logarithmically scaled because of the skewed nature of the errors:
+
+
+![Reconstruction error by training loss](assets/error_hist_ConvAE.png)
+
+With every loss, synthetic anomalies have a higher median error, but the distributions overlap. Since the errors are on different scales, the losses are compared by their detection performance:
+
+![Detection performance by training loss](assets/loss_metrics_ConvAE.png)
+
+MSE, RMSE and Huber perform almost identically, while MAE is slightly weaker in PR-AUC. MSE was therefore kept as the training loss.
+
+### Scoring Functions
+
+The pointwise errors are averaged over all features and time stpes, which yields one anomaly score $s_i$ per sequence. The scores are then converted to robust z-scores:
+
+$$
+z_i = \frac{s_i - \text{median}(s)}{1.4826 \cdot \text{MAD}(s)}
+$$
+
+A sequence is flagged as anomalous if $z_i \geq 3$. The median and the MAD are used instead of the mean and standard deviation because they are less affected by the anomalies themselves.
 
 ## Experimental Environment and Training Details
 

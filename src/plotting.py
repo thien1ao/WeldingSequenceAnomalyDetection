@@ -364,7 +364,7 @@ def plot_error_hist(errors, bins=40, path=None):
             ax.set_xlabel("Reconstruction error per sequence (log scale)")
 
         if i % axes.shape[1] == 0:
-            ax.set_ylabel("% of overall sequences")
+            ax.set_ylabel("% of sequences per class")
 
         ax.grid(alpha=0.2)
         ax.spines[["top", "right"]].set_visible(False)
@@ -375,4 +375,33 @@ def plot_error_hist(errors, bins=40, path=None):
 
     _save(fig, path)
     return fig
-  
+
+
+def plot_loss_metrics(res, path=None):
+    """ res: E4 results, mean and std over the seeds, score = training loss """
+    names = {"mse": "MSE", "rmse": "RMSE", "huber": "Huber", "mae": "MAE"}
+    metrics = {"pr_auc": "PR-AUC", "roc_auc": "ROC-AUC", "precision_at_20": "Precision@20"}
+
+    own = res[res["loss"] == res["score"]].groupby("loss")[list(metrics)]
+    mean, std = own.mean().loc[list(names)], own.std().loc[list(names)]
+
+    fig, axes = plt.subplots(1, len(metrics), figsize=(11, 3.8), sharey=True, layout="constrained")
+
+    for ax, (metric, title) in zip(axes, metrics.items()):
+        ax.bar(list(names.values()), mean[metric], yerr=std[metric], width=0.55, color="#2a78d6",
+               error_kw={"ecolor": "#52514e", "elinewidth": 1.2, "capsize": 3})
+
+        for i, value in enumerate(mean[metric]):
+            ax.text(i, 0.03, f"{value:.3f}", ha="center", color="white", fontsize=9, fontweight="bold")
+
+        ax.set_title(title)
+        ax.set_ylim(0, 1)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", alpha=0.2)
+        ax.spines[["top", "right"]].set_visible(False)
+
+    axes[0].set_ylabel("Score")
+    fig.suptitle(f"Detection performance by training loss (mean ± std, {res['seed'].nunique()} seeds)")
+
+    _save(fig, path)
+    return fig
