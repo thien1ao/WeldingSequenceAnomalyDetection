@@ -226,21 +226,19 @@ def plot_silhoutte(X, grouping, k_max=8, path=None):
 
     fig, (left, right) = plt.subplots(1, 2, figsize=(12, 4.5), layout="constrained")
     left.plot(ks, [samples[k].mean() for k in ks], marker="o")
-    left.axvline(curr, color="red", ls="--", label=f"k={curr}")
     left.set(title="Mean silhouette", xlabel="number of clusters", ylabel="silhouette")
-    left.legend()
     left.grid(alpha=0.3)
 
-    start = 0
+    X_2d, var = project_2d(X, standardize=False)
     for group in range(curr):
-        values = np.sort(samples[curr][labels[curr] == group])
-        right.fill_betweenx(np.arange(start, start + len(values)), 0, values, label=f"group {group} (N={len(values)})")
-        start += len(values) + 10
+        points = X_2d[labels[curr] == group]
+        right.scatter(*points.T, s=25, alpha=0.7, edgecolor="white", linewidth=0.5, color=f"C{group}")
 
-    mean = samples[curr].mean()
-    right.axvline(mean, color="red", ls="--", label=f"mean={mean:.2f}")
-    right.set(title=f"Silhouette per sequence, k={curr}", xlabel="silhouette", yticks=[])
-    right.legend()
+        right.scatter(*points.mean(axis=0), marker="X", s=180, color=f"C{group}", edgecolor="black")
+
+    right.set(title=f"K-Means groups, k={curr} (X = centroid)", xlabel=f"PC1 ({var[0]:.1%})", ylabel=f"PC2 ({var[1]:.1%})")
+
+    right.grid(alpha=0.3)
 
     _save(fig, path)
     return fig
@@ -358,7 +356,16 @@ def plot_error_hist(errors, bins=40, path=None):
             ax.axvline(np.median(group), color=color, ls="--", lw=1.5)
 
         ax.set_xscale("log")
-        ax.set(title=loss.upper(), xlabel=f"{loss.upper()} per sequence (log scale)", ylabel="% of class")
+        ax.set_title(loss.upper())
+
+        i = list(errors.keys()).index(loss)
+
+        if i // axes.shape[1] == 1:
+            ax.set_xlabel("Reconstruction error per sequence (log scale)")
+
+        if i % axes.shape[1] == 0:
+            ax.set_ylabel("% of overall sequences")
+
         ax.grid(alpha=0.2)
         ax.spines[["top", "right"]].set_visible(False)
 
@@ -368,3 +375,4 @@ def plot_error_hist(errors, bins=40, path=None):
 
     _save(fig, path)
     return fig
+  

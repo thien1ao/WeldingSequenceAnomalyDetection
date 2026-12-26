@@ -1,0 +1,27 @@
+lr              │ 1e-3 │ 8.8e-4 │
+├─────────────────┼──────┼────────┤
+│ weight_decay    │ 1e-3 │ 6.4e-5 │
+├─────────────────┼──────┼────────┤
+│ batch_size      │ 32   │ 16     │
+├─────────────────┼──────┼────────┤
+│ hidden_channels │ 32   │ 64     │
+├─────────────────┼──────┼────────┤
+│ latent_channels │ 4    │ 16     │
+├─────────────────┼──────┼────────┤
+│ kernel_size     │ 5    │ 5
+
+
+
+The machine appears to run in two operating modes with different signal levels. The sequences are therefore divided into two groups with K-Means (216 and 167 sequences). Two clusters gave the highest mean silhouette score among 2 to 8 clusters (0.24).
+
+![Clusters](assets/clusters.png)
+
+A single model is trained on all sequences. The groups are only used afterwards, so that each score is compared with sequences from a similar operating mode.
+
+### Threshold
+
+The scores are converted to robust z-scores within each group:
+
+$$
+z_i = \frac{s_i - \text{median}(s_g)}{1.4826 \cdot \text{MAD}(s_g)}
+$$

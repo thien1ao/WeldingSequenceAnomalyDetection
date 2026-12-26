@@ -91,6 +91,8 @@ Before implementation in order to have a lower computation cost, preprocessing w
 
 ## Detection Strategy
 
+### Loss Function
+
 The mean squared error (MSE) is one of the most commonly used loss functions for anomaly detection. However, it can be strongly influenced by anomalous observations in the training data due to its quadratic penalty.  Therefore, I also investigated the mean absolute error (MAE), the root mean squared error (RMSE) and the Huber loss:
 
 The Huber loss is given by:
