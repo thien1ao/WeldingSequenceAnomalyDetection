@@ -86,12 +86,15 @@ $$
 
 To evaluate ranking performance independently of a decision threshold, **PR-AUC** (main metric), **ROC-AUC** and **Precision@K** with K = 20 are reported.
 
-## Exeriment
+## Experiment
 
 **Implementation Detail:** ConvAE and LSTMAE are implemented in PyTorch 2.7.1, while the remaining approaches,
 i.e., IF, KNN, PCA and LOF are implemented using scikit-learn. Experiments are performed on AMD Radeon RX 6600 GPU with ROCm 6.3.
 
 For KNN, there is no generally recommended parameter setting. The number of neighbours is usually selected by cross-validation on labelled data, which is not available in this unsupervised setting. Therefore, a fixed value of k = 10 is used. For LSTME, numerous possible structures with different performances are possibles. A single-layer encoder and decoder with a hidden size of 64 and a latent size of 16 is used.
+
+> [!NOTE]
+> The complete list of hyperparameters for all detection algorithms can be found in [`config/config.yaml`](config/config.yaml).
 
 ## Detection Strategy
 
