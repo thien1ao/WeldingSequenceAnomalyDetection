@@ -16,47 +16,34 @@ The dataset is provided by **Salzgitter Flachstahl GmbH** and consists of measur
 
 ```
 .
-├── main.py                        # Hydra entry point
+├── main.py                  # Hydra entry point
+├── optimize.py              # Hyperparameter tuning with Optuna
 ├── requirements.txt
-├── README.md
+│
 ├── config/
-│   └── config.yaml
+│   ├── config.yaml          # Preprocessing, augmentation and model settings
 │
-├── models/                        # ConvAE + baselines
+├── models/                  # ConvAE and baselines
 │
-├── optimization/                  # Tune hyper-parameters with optuna 
-│   ├── prepare_optuna.py
-│   └── run_optuna.py
-|
 ├── src/
-│   ├── constants.py
-│   ├── evaluation.py         
-│   ├── helpers.py
-│   ├── metrics.py                 
-│   ├── model_wrapper.py          
+│   ├── data/                # Sequence extraction, dataset building, augmentations
+│   ├── resample/            # Main resamplers
+│   ├── optimization/        # Optuna search
+│   ├── utils/               # PyTorch base class, evaluation and metrics utils
+│   ├── evaluation.py        # Evaluation pipeline
+│   ├── metrics.py           # Scoring, thresholds and detection metrics
+│   ├── model_wrapper.py     # Common interface for all detectors
 │   ├── plotting.py
-|   |
-│   ├── data/
-│   │   ├── prepare.py
-│   │   ├── build_dataset.py
-│   │   └── augment.py
-|   |
-│   ├── resample/
-│   │   ├── resamplers.py
-│   │   └── resamplers_wrapper.py
-|   |
-│   └── utils/
-│       ├── __init__.py
-│       ├── evaluation_utility.py
-│       ├── metric_utility.py
-│       └── torch_utility.py
-|
-├── notebooks/                     # Reproducibility
-├── assets/                        # Genrated plots
-|── Images/
-├── data_raw/                      # Data (gitignored)
-├── cache/                         # resampled data (gitignored)
-└──outputs/                        # scores, metrics, optuna/study.db (gitignored)
+│   ├── helpers.py
+│   └── constants.py
+│
+├── notebooks/               # Reproducability
+├── assets/                  # Result plots
+├── Images/                  # README illustrations
+│
+├── data_raw/                # Raw Parquet files (gitignored)
+├── cache/                   # Preprocessed data (gitignored)
+└── outputs/                 # Scores, metrics, Optuna study (gitignored)
 ```
 
 ## Model
@@ -99,16 +86,18 @@ $$
 
 To evaluate ranking performance independently of a decision threshold, **PR-AUC** (main metric), **ROC-AUC** and **Precision@K** with K = 20 are reported.
 
-## Experimental Environment and Training Details
+## Exeriment
 
-Both ConvAE and LSTMAE are implemented in PyTorch 2.7.1 with ROCm 6.3 and were trained on an AMD Radeon RX 6600.GPU. AdamW is used as the main optimiser, with gradient clipping for stability and early stopping after 10 epochs on validation set. Each experiment is repeated for 5 seeds and the results are averaged over them. The complete list of initial hyper-parameters for ConvAE can be found in `config/config.yaml`, feel free to check it.
+**Implementation Detail:** ConvAE and LSTMAE are implemented in PyTorch 2.7.1, while the remaining approaches,
+i.e., IF, KNN, PCA and LOF are implemented using scikit-learn. Experiments are performed on AMD Radeon RX 6600 GPU with ROCm 6.3.
 
+For KNN, there is no generally recommended parameter setting. The number of neighbours is usually selected by cross-validation on labelled data, which is not available in this unsupervised setting. Therefore, a fixed value of k = 10 is used. For LSTME, numerous possible structures with different performances are possibles. A single-layer encoder and decoder with a hidden size of 64 and a latent size of 16 is used.
 
 ## Detection Strategy
 
 ### Loss Functions
 
-The mean squared error (MSE) is one of the most commonly used loss functions for anomaly detection. However, it can be strongly influenced by anomalous observations in the training data due to its quadratic penalty.  Therefore, I also investigated the mean absolute error (MAE), the root mean squared error (RMSE) and the Huber loss.
+The mean squared error (MSE) is one of the most commonly used loss functions for anomaly detection. However, it can be strongly influenced by anomalous observations. Therefore, I also investigated the mean absolute error (MAE), the root mean squared error (RMSE) and the Huber loss.
 
 The Huber loss is given by:
 
@@ -119,17 +108,6 @@ l_\delta(\hat{y}, y) =
 \delta\left(|y-\hat{y}|-\frac{\delta}{2}\right), & \text{otherwise}
 \end{cases}
 $$
-
-The histograms below show the reconstruction error per sequence, pooled over 10 augmentation seeds. The y-axis shows the percentage of sequences within each class, and the x-axis is logarithmically scaled because of the skewed nature of the errors:
-
-
-![Reconstruction error by training loss](assets/error_hist_ConvAE.png)
-
-With every loss, synthetic anomalies have a higher median error, but the distributions overlap. Since the errors are on different scales, the losses are compared by their detection performance:
-
-![Detection performance by training loss](assets/loss_metrics_ConvAE.png)
-
-MSE, RMSE and Huber perform almost identically, while MAE is slightly weaker in PR-AUC. MSE was therefore kept as the training loss.
 
 ### Scoring Functions
 
