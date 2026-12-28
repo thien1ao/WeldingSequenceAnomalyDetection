@@ -75,7 +75,7 @@ Before implementation in order to have a lower computation cost, preprocessing w
 
 ## Performance Evaluation Metrics 
 
-Since the dataset has no labels, synthetic anomalies were injected into 10 % of the sequences, each recieves one of six fault types (spike, dropout, level shift, drift, stuck, noise) in 5 randomly chosen features; see `src/data/augment.py`.
+Since the dataset has no labels, synthetic anomalies were injected into 10 % of the sequences, each recieves one of six fault types (spike, dropout, level shift, drift, stuck, noise) in 5 randomly chosen features; see [`src/data/augment.py`](src/data/augment.py).
 
 With true positives (TP), false positives (FP) and false negatives (FN), the metrics are defined as:
 
