@@ -4,61 +4,71 @@
   <img src="Images/welding.png" alt="Industrial Welding Machine" width="100%"><br>
 </p>
 
-This repository contains code for my university project based on unsupervised anomaly detection in industrial multivariate time series data.
+This repository contains code for my university project on unsupervised anomaly detection in industrial multivariate time series data.
 
-The data set is provided by **Salzgitter Flachstahl GmbH** and consists of the measures of the welding machine, recorded over 14 days (one Parquet file per day). Each file contains 63 signals sampled at 1 kHz, which yields time series measured at in total $1.8 \cdot 10^9$ time points.
+The dataset is provided by **Salzgitter Flachstahl GmbH** and consists of measurements from a welding machine, recorded over 14 days (one Parquet file per day). Each file contains 63 signals sampled at 1 kHz, which yields time series with a total of $1.8 \cdot 10^9$ time points.
 
 > [!NOTE]
-> Due to GitHub restrictions and as it may not be included, the dataset is not part of this repository.
+> The dataset is not part of this repository because of GitHub size limits and confidentiality.
 
 
 ## Repository Structure
 
-```text
+```
 .
-├── main.py                            # Entry point
+├── main.py                        # Hydra entry point
 ├── requirements.txt
+├── README.md
 ├── config/
-│   └── config.yaml                    # Configuration
+│   └── config.yaml
 │
-├── models/                            # Anomaly detection algorithms
+├── models/                        # ConvAE + baselines
 │
-├── src/
-│   ├── data/
-│   │   ├── dataset.py                 # Loading and caching
-│   │   ├── preprocess.py              # Standardization and feature extraction
-│   │   └── augment.py                 # Augmentations
-|   |
-│   ├── resample/                      # Resampling methods
-│   ├── utils/     
-|   |                                  # Training loop, evaluation and metric utils
-│   ├── model_wrapper.py               # Common Interface
-│   ├── evaluation.py                  # Experiment pipeline
-│   ├── metrics.py                     # Metrics and thresholds
-│   ├── helpers.py                     # Grouping and rank helpers
-│   └── plotting.py                    # Visualisation
-│
-├── notebooks/                         # Exploratory analysis and reproducibility
+├── optimization/                  # Tune hyper-parameters with optuna 
+│   ├── prepare_optuna.py
+│   └── run_optuna.py
 |
-├── data_raw/                          # Parquet files (not included)
-├── cache/                             # Preprocessed data (generated)
-├── outputs/                           # Scores and results (generated)
-├── assets/                            # Generated plots 
-└── Images/                            # README images
+├── src/
+│   ├── constants.py
+│   ├── evaluation.py         
+│   ├── helpers.py
+│   ├── metrics.py                 
+│   ├── model_wrapper.py          
+│   ├── plotting.py
+|   |
+│   ├── data/
+│   │   ├── prepare.py
+│   │   ├── build_dataset.py
+│   │   └── augment.py
+|   |
+│   ├── resample/
+│   │   ├── resamplers.py
+│   │   └── resamplers_wrapper.py
+|   |
+│   └── utils/
+│       ├── __init__.py
+│       ├── evaluation_utility.py
+│       ├── metric_utility.py
+│       └── torch_utility.py
+|
+├── notebooks/                     # Reproducibility
+├── assets/                        # Genrated plots
+|── Images/
+├── data_raw/                      # Data (gitignored)
+├── cache/                         # resampled data (gitignored)
+└──outputs/                        # scores, metrics, optuna/study.db (gitignored)
 ```
 
 ## Model
 
-My approach was to implement a 1D-Convolutional Autoencoder(CAE) inspired by:
-> Markus Thill, Wolfgang Konen, Hao Wang, Thomas Bäck. [Temporal convolutional autoencoder for unsupervised anomaly detection in time series](https://www.sciencedirect.com/science/article/pii/S1568494621006724?via%3Dihub). Applied Soft Computing 112 (2021), 107751.
+My approach was to implement a 1D convolutional autoencoder (ConvAE) inspired by:
+> Markus Thill, Wolfgang Konen, Hao Wang, Thomas Bäck. [Temporal convolutional autoencoder for unsupervised anomaly detection in time series](https://www.sciencedirect.com/science/article/pii/S1568494621006724). Applied Soft Computing 112 (2021), 107751.
 
 An overview of the model architecture is shown below:
 
 ![ConvAE](Images/ConvAE.png)
 
 ## Baselines 
-
-The ConvAE is compared with four classical methods and one additional deep learning model. 
 
 | Method | Description |
 |---|---|
@@ -68,9 +78,6 @@ The ConvAE is compared with four classical methods and one additional deep learn
 | **Isolation Forest** | Constructs binary trees in which shorter path lengths from the root indicate a higher likelihood of an anomaly. |
 | **LSTM Autoencoder** | Uses Long Short-Term Memory (LSTM) networks to model temporal dependencies and detect anomalies through reconstruction errors. |
 
-> The descriptions of the baseline methods are quoted from the TSB-AD benchmark:
-> Qinghua Liu, John Paparrizos. [The Elephant in the Room: Towards A Reliable Time-Series Anomaly Detection Benchmark](https://github.com/TheDatumOrg/TSB-AD). NeurIPS 2024. 
-
 ## Preprocessing
 
 Before implementation in order to have a lower computation cost, preprocessing was applied on each time series:
@@ -79,20 +86,9 @@ Before implementation in order to have a lower computation cost, preprocessing w
 - **Feature selection**: Features that do not describe the welding process itself (e.g. material properties and setpoints) are excluded manually, leaving 25 features.
 - **Resampling**: Each sequence is divided into `N = 400` equal time bins, and the maximum of each bin is kept (`bin_max`).
 
-> [!IMPORTANT]
->The resampling method and `N` were selected based on the average PR-AUC on synthetic anomalies over 5 seeds using baseline algorithms.
-
-<details>
-<summary>PR-AUC across N</summary>
-
-![PR-AUC vs. N](assets/PR_AUC_N.png)
-
-</details>
-
-
 ## Performance Evaluation Metrics 
 
-Since the dataset contains no labels, synthetic anomalies were injected into 10 % of the sequences. Each sequence recieved one anomaly type, applied to 5 randomly chosen features before resampling. Six types are used to model typical faults in sensor signals, such as short disturbances, signal loss, gradual drift and frozen sensors (see implementation in `src/data/augment.py`). 
+Since the dataset has no labels, synthetic anomalies were injected into 10 % of the sequences, each recieves one of six fault types (spike, dropout, level shift, drift, stuck, noise) in 5 randomly chosen features; see `src/data/augment.py`.
 
 With true positives (TP), false positives (FP) and false negatives (FN), the metrics are defined as:
 
@@ -101,11 +97,12 @@ $$
 \text{Recall} = \frac{TP}{TP + FN}
 $$
 
-To evaluate the ranking performance independently of a fixed decision threshold, **PR-AUC** (main metric), **ROC-AUC** and **Precision@K** with K = 20 are reported.
+To evaluate ranking performance independently of a decision threshold, **PR-AUC** (main metric), **ROC-AUC** and **Precision@K** with K = 20 are reported.
 
 ## Experimental Environment and Training Details
 
-Both the ConvAE and the LSTM Autoencoder are implemented in PyTorch 2.7.1 with ROCm 6.3 and were trained on an AMD Radeon RX 6600 GPU. The models are optimized with AdamW with MSE loss 
+Both ConvAE and LSTMAE are implemented in PyTorch 2.7.1 with ROCm 6.3 and were trained on an AMD Radeon RX 6600.GPU. AdamW is used as the main optimiser, with gradient clipping for stability and early stopping after 10 epochs on validation set. Each experiment is repeated for 5 seeds and the results are averaged over them. The complete list of initial hyper-parameters for ConvAE can be found in `config/config.yaml`, feel free to check it.
+
 
 ## Detection Strategy
 

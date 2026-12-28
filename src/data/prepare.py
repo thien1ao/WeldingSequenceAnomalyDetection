@@ -1,3 +1,6 @@
+import glob
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pandas as pd
@@ -8,6 +11,14 @@ from src.resample import resamplers_wrapper
 
 def get_numeric_features(schema, EIN):
     return [c for c, t in schema.items() if c not in ("Time", EIN) and t.is_numeric()]
+
+
+def feature_names_from_resampled_columns(df):
+    return list(dict.fromkeys(c.rsplit("_t_", 1)[0] for c in df.columns))
+
+
+def resampled_X_cache_path(data_cfg, pp_cfg):
+    return Path(data_cfg["cache_dir"]) / f"X_N{pp_cfg['n_samples']}_{pp_cfg['resampler']}.parquet"
 
 
 def split_sequences(df, features):
@@ -21,6 +32,23 @@ def split_sequences(df, features):
 def load_sequences(lf, sequence_ids, features):
     df = lf.filter(pl.col("seq_id").is_in(sequence_ids)).collect(engine="streaming")
     return split_sequences(df, features)
+
+
+def load_normalized(data_cfg):
+    path = Path(data_cfg["cache_dir"]) / "sequence_normalized.parquet"
+
+    if not path.exists():
+        files = sorted(glob.glob(data_cfg["data_glob"]))
+
+        EIN = data_cfg["ein"]
+        lf = pl.scan_parquet(files)
+        features = get_numeric_features(lf.collect_schema(), EIN)
+        lf, features, _, _ = normalize(segment_by_state(lf, features, EIN), features)
+
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lf.select("Time", "seq_id", *features).sink_parquet(path)
+
+    return pl.scan_parquet(path)
 
 
 def segment_by_state(lf, features, state_col):

@@ -5,9 +5,6 @@ from sklearn.preprocessing import StandardScaler
 
 class KNN():
     def __init__(self, cfg):
-        if cfg["method"] not in ('largest', 'mean', 'median'):
-            raise ValueError(f"unknown method {cfg['method']}")
-
         self.n_neighbors = cfg["n_neighbors"]
         self.method = cfg["method"]
         self.metric = cfg["metric"]

@@ -7,15 +7,15 @@ import pandas as pd
 from omegaconf import OmegaConf
 
 from src.data.augment import augment
-from src.data.dataset import build_dataset, load_normalized
-from src.data.preprocess import drop_features
+from src.data.build_dataset import build_dataset
+from src.data.prepare import drop_features, load_normalized
 from src.helpers import cluster_and_relable_by_size
-from src.metrics import aggregate, detection_metrics
+from src.metrics import aggregate_err, detection_metrics
 from src.model_wrapper import MODELS
 
 SELECTION_SEEDS = [0, 1, 2, 3, 4]
 TEST_SEEDS = [5, 6, 7, 8, 9]
-AGGREGATION = {"ConvAE": "q95_top5", "LSTMAE": "log_top5"}
+AGGREGATION = {"ConvAE": ("mean", "topk_mean"), "LSTMAE": ("mean", "topk_mean")}
 OUT_DIR = Path("outputs/optuna")
 
 
@@ -59,7 +59,7 @@ def load_data(cfg, seeds):
 def evaluate(model, model_cfg, X, y_true, groups):
     clf = MODELS[model](model_cfg).fit(X)
     x, x_hat = clf.reconstruct(X)
-    scores = aggregate((x - x_hat) ** 2, AGGREGATION[model])
+    scores = aggregate_err((x - x_hat) ** 2, *AGGREGATION[model])
     ranks = pd.Series(scores).groupby(groups).rank(pct=True)
     return detection_metrics(y_true, ranks)["pr_auc"]
 

@@ -13,7 +13,7 @@ from models.PCA import PCA
 
 from src.constants import GROUP
 from src.helpers import cluster_and_relable_by_size
-from src.metrics import compute_thresholds
+from src.metrics import get_thresholds
 
 from sklearn.metrics import (
     roc_curve, 
@@ -31,10 +31,6 @@ def _save(fig, path):
         fig.savefig(path, dpi=150, bbox_inches="tight")
 
 
-# ===================
-# Training-Validation
-# ===================
-
 def plot_loss(history, val_history, best_epoch=None, log_scale=False, loss="MSE"):
     fig = plt.figure(figsize=(7, 4), layout="constrained")
     ax = fig.add_subplot()
@@ -50,16 +46,14 @@ def plot_loss(history, val_history, best_epoch=None, log_scale=False, loss="MSE"
     ax.set_xlabel("Epoch")
     ax.set_ylabel(f"Loss ({loss})")
     ax.set_title("Loss per epoch")
+
     if log_scale:
         ax.set_yscale("log")
+
     ax.legend()
     ax.grid(alpha=0.3)
     return fig
 
-
-# =========================
-# ROC, Threshold, PR-Recall
-# =========================
 
 def plot_roc(y_true, scores):
     fp, tp, _ = roc_curve(y_true, scores)
@@ -67,11 +61,11 @@ def plot_roc(y_true, scores):
 
     fig, ax = plt.subplots(figsize=(5, 5), layout="constrained")
     ax.plot(fp, tp, lw=2, label=f"Detector (AUC = {auc:.2f})")
-    ax.plot([0, 1], [0, 1], color="gray", ls="--", label="Random (AUC = 0.50)")
+    ax.plot([0, 1], [0, 1], color="gray", ls="--", label="Random (AUC = 0.5)")
     
-    ax.set_xlabel("False positive rate")
-    ax.set_ylabel("True positive rate")
-    ax.set_title("ROC curve")
+    ax.set_xlabel("FP rate")
+    ax.set_ylabel("TP rate")
+    ax.set_title("ROC")
     fig.legend(loc="outside lower center", ncols=2)
     ax.grid(alpha=0.3)
     return fig
@@ -88,7 +82,7 @@ def plot_precision_recall(y_true, scores):
 
     ax.set_xlabel("Recall")
     ax.set_ylabel("Precision")
-    ax.set_title("Precision-recall curve")
+    ax.set_title("Precision-recall")
     ax.set_ylim(0, 1.05)
     fig.legend(loc="outside lower center", ncols=2)
     ax.grid(alpha=0.3)
@@ -115,10 +109,6 @@ def plot_threshold(y_true, z, k=3):
     return fig
 
 
-# =================================
-# PCA, LOF, Isoalation Foresth, KNN 
-# =================================
-
 def project_2d(X, standardize):
     X = StandardScaler().fit_transform(X) if standardize else X
     pca = SklearnPCA(n_components=2, random_state=0)
@@ -133,30 +123,37 @@ def _finish(fig, ax, title, var, path):
 
 
 def _plot_levels(model, X, cfg, title, top_k, grid_size, path):
-    X = np.asarray(X, dtype=float).reshape(len(X), -1)
+    samples = np.asarray(X, dtype=float).reshape(len(X), -1)
+
     scores = model(cfg).fit(X).decision_scores_.ravel()
-    is_top = np.zeros(len(X), dtype=bool)
-    is_top[np.argsort(scores)[-top_k:]] = True
+    top_mask = np.zeros(len(X), dtype=bool)
+    top_indices = np.argsort(scores)[-top_k:]
+    top_mask[top_indices] = True
 
+    samples_2d, var = project_2d(samples, cfg("standardize", False))
+    conf_2d = model({**cfg, "standardize": False}).fit(samples_2d)
+    model_2d = model(conf_2d).fit(samples_2d)
 
-    X_2d, var = project_2d(X, cfg.get("standardize", False))
-    model_2d = model({**cfg, "standardize": False}).fit(X_2d)
+    low = samples_2d.min(axis=0), 
+    high = samples_2d.max(axis=0)
+    padding = 0.1 * (high - low)
 
-    low, high = X_2d.min(axis=0), X_2d.max(axis=0)
-    pad = 0.1 * (high - low)
-    xx, yy = np.meshgrid(np.linspace(low[0] - pad[0], high[0] + pad[0], grid_size),
-                         np.linspace(low[1] - pad[1], high[1] + pad[1], grid_size))
+    x_values = np.linspace(lower[0] - padding[0], upper[0] + padding[0], grid_size)
+    y_values = np.linspace(lower[1] - padding[1], upper[1] + padding[1], grid_size)
 
-    Z = model_2d.decision_function(np.c_[xx.ravel(), yy.ravel()]).reshape(xx.shape)
+    grid_points = np.column_stack((xx.ravel(), yy.ravel()))
+    score_grid = model_2d.decision_function(grid_points).reshape(xx.shape)
 
     fig, ax = plt.subplots(figsize=(8, 6))
-    levels = np.linspace(Z.min(), np.percentile(Z, 95), 20)
-    contour = ax.contourf(xx, yy, Z, levels=levels, cmap="Blues", extend="max")
-    fig.colorbar(contour, ax=ax, label="anomaly score (2D)")
-    ax.scatter(*X_2d[~is_top].T, c="white", edgecolor="k", s=20, label="normal")
-    ax.scatter(*X_2d[is_top].T, c="red", edgecolor="k", s=30, label=f"top-{top_k}")
+    contour_levels = np.linspace(score_grid.min(), np.percentile(score_grid, 95), 20)
+    
+    contours = ax.contourf(grid_x, grid_y, score_grid, levels=contour_levels, cmap="Blues", extend="max")
+    fig.colorbar(contours, ax=ax, label="anomaly score (2D)")
 
-    _finish(fig, ax, title, var, path)
+    ax.scatter(*samples_2d[~top_mask].T, c="white", edgecolor="k", s=20, label="normal")
+    ax.scatter(*samples_2d[top_mask].T, c="red", edgecolor="k", s=30, label=f"top-{top_k}")
+
+    _finish(fig, ax, title, projection_info, path)
     return fig, ax, scores
 
 
@@ -191,10 +188,6 @@ def plot_pca(X, cfg, top_k=20, path=None):
     return fig, ax, scores
 
 
-# ============================
-# Scree, sulhoutte, Score hist
-# ============================
-
 def plot_score_hist(scores, detector, k=3, percentile=95, bins=50, path=None):
     groups = scores.groupby(GROUP)[detector]
 
@@ -204,7 +197,7 @@ def plot_score_hist(scores, detector, k=3, percentile=95, bins=50, path=None):
         values = values.to_numpy()
         ax.hist(values, bins=bins, color="lightsteelblue", edgecolor="white")
 
-        for i, (name, threshold) in enumerate(compute_thresholds(values, k, percentile).items()):
+        for i, (name, threshold) in enumerate(get_thresholds(values, k, percentile).items()):
             n = int((values >= threshold).sum())
             ax.axvline(threshold, color=f"C{i + 1}", ls="--", label=f"{name}: {threshold:.3g} (n={n})")
 
@@ -289,10 +282,6 @@ def plot_scree(X, cfg, max_components=50, path=None):
     _save(fig, path)
     return fig
 
-
-# ===============
-# Reconstructions
-# ===============
 
 def plot_anomaly(x, x_hat, features, title, n_features=3, path=None):
     err = (x - x_hat) ** 2

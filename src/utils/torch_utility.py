@@ -1,3 +1,4 @@
+from abc import ABC, abstractmethod
 import copy
 import random
 
@@ -6,28 +7,7 @@ import torch
 import torch.nn.functional as F
 
 
-LOSSES = ("mse", "mae", "rmse", "huber")
-
-
-def reconstruction_loss(x_hat, x, loss="mse", delta=1.0):
-    """ Error per sequence: [N, F, T] --> [N,] """
-    if loss == "mse":
-        return ((x_hat - x) ** 2).mean(dim=(1, 2))
-
-    if loss == "mae":
-        return (x_hat - x).abs().mean(dim=(1, 2))
-
-    if loss == "rmse":
-        # eps: gradient of sqrt is infinite at 0
-        return torch.sqrt(((x_hat - x) ** 2).mean(dim=(1, 2)) + 1e-12)
-
-    if loss == "huber":
-        return F.huber_loss(x_hat, x, reduction="none", delta=delta).mean(dim=(1, 2))
-
-    raise ValueError(f"Unknown loss '{loss}', available: {LOSSES}")
-
-
-class PyTorchUtils:
+class PyTorchUtils(ABC):
     def __init__(self, cfg):
         self.cfg = cfg
         self.model_name = type(self).__name__
@@ -41,16 +21,17 @@ class PyTorchUtils:
         self.seed = cfg["seed"]
         self.loss = cfg.get("loss", "mse")
         self.huber_delta = cfg.get("huber_delta", 1.0)
-
-        if self.loss not in LOSSES:
-            raise ValueError(f"Unknown loss '{self.loss}', available: {LOSSES}")
-
-        device = cfg["device"]
-        if device == "auto":
-            device = "cuda" if torch.cuda.is_available() else "cpu"
-
-        self.device = torch.device(device)
+        self.device = torch.device(cfg["device"])
         self.set_seed()
+
+    @abstractmethod
+    def build_net(self, n_features): ...
+
+    @abstractmethod
+    def _prepare_input(self, x): ...
+
+    @abstractmethod
+    def reconstuct(self, x): ...
 
     def set_seed(self):
         random.seed(self.seed)
@@ -64,7 +45,6 @@ class PyTorchUtils:
         return torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32))
 
     def _reshape(self, x):
-        """ [N, F*T] --> [N, F, T] """
         x = np.asarray(x, dtype=np.float32)
         return x.reshape(len(x), -1, self.seq_len)
 
@@ -147,5 +127,3 @@ class PyTorchUtils:
         self.net_.eval()
         loader = torch.utils.data.DataLoader(x, batch_size=self.batch_size)
         return np.concatenate([self._reconstruction_error(self.to_device(b)).cpu().numpy() for b in loader])
-
-  

@@ -3,90 +3,78 @@ import itertools
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr, kendalltau
+from scipy.special import logsumexp
 from sklearn.metrics import roc_auc_score, average_precision_score, precision_recall_fscore_support
 
+import torch
+import torch.nn.functional as F
 
-# ===================
-# Score and Threshold
-# ===================
 
-def compute_robust_z(scores):
+def robust_z(scores):
     scores = np.asarray(scores, dtype=float)
     median = np.median(scores)
     mad = 1.4826 * np.median(np.abs(scores - median))
     return (scores - median) / (mad if mad > 0 else 1.0)
 
 
-def compute_robust_threshold(scores, k=3):
+def robust_threshold(scores, k=3):
     scores = np.asarray(scores, dtype=float)
     median = np.median(scores)
     return median + k * 1.4826 * np.median(np.abs(scores - median))
 
 
-def compute_thresholds(scores, k=3, percentile=95):
+def get_thresholds(scores, k=3, percentile=95):
     scores = np.asarray(scores, dtype=float)
-    Q1, Q3 = np.percentile(scores, [25, 75])
-
     std = scores.mean() + k * scores.std()
-    mad = compute_robust_threshold(scores, k)
-    IQR = Q3 + 1.5 * (Q3 - Q1)
+    mad = robust_threshold(scores, k)
+
     percentile = np.percentile(scores, percentile)
+
+    Q1, Q3 = np.percentile(scores, [25, 75])
+    IQR = Q3 + 1.5 * (Q3 - Q1)
 
     return {"std": std, "mad": mad, "percentile": percentile, "IQR": IQR}
 
 
-# =================
-# Ranking Agreement
-# =================
-
-def compute_rank_agreement(scores_a, scores_b):
+def spearman_rank_correlation(scores_a, scores_b):
     return float(spearmanr(scores_a, scores_b).statistic)
 
 
-def top_k(scores, k):
+def top_k_indices(scores, k):
     return set(np.argsort(scores)[-k:].tolist())
 
 
-def top_k_overlap(scores_a, scores_b, k=20):
-    a, b = top_k(scores_a, k), top_k(scores_b, k)
+def jaccard_top_k_similarity(scores_a, scores_b, k=20):
+    a, b = top_k_indices(scores_a, k), top_k_indices(scores_b, k)
     return len(a & b) / len(a | b)
 
 
-def compute_kendall(scores_a, scores_b):
+def kendall_tau_correlation(scores_a, scores_b):
     return float(kendalltau(scores_a, scores_b).statistic)
 
 
-def agreement_matrix(scores_by_name, k=20):
+def pairwise_rank_agreement(scores_by_name, k=20):
     names = list(scores_by_name)
+    eye = np.eye(len(names))
 
-    spearman = pd.DataFrame(np.eye(len(names)), index=names, columns=names)
-    kendall = spearman.copy()
-    overlap = spearman.copy()
+    spearman = pd.DataFrame(eye.copy(), index=names, columns=names)
+    kendall = pd.DataFrame(eye.copy(), index=names, columns=names)
+    top_k_jaccard = pd.DataFrame(eye.copy(), index=names, columns=names)
 
     for a, b in itertools.combinations(names, 2):
-        sa, sb = scores_by_name[a], scores_by_name[b]
-        spearman.loc[a, b] = spearman.loc[b, a] = compute_rank_agreement(sa, sb)
-        kendall.loc[a, b] = kendall.loc[b, a] = compute_kendall(sa, sb)
-        overlap.loc[a, b] = overlap.loc[b, a] = top_k_overlap(sa, sb, k)
+        s_a, s_b = scores_by_name[a], scores_by_name[b]
 
-    return spearman, kendall, overlap
+        spearman.loc[a, b] = spearman.loc[b, a] = spearman_rank_correlation(s_a, s_b)
+        kendall.loc[a, b] = kendall.loc[b, a] = kendall_tau_correlation(s_a, s_b)
+        top_k_jaccard.loc[a, b] = top_k_jaccard.loc[b, a] = jaccard_top_k_similarity(s_a, s_b, k)
 
-
-def compute_consensus_rank(scores_by_name):
-    detector_ranks = []
-
-    for scores in scores_by_name.values():
-        ranks = pd.Series(scores).rank(pct=True)
-        detector_ranks.append(ranks.to_numpy())
-
-    consensus_rank = np.mean(detector_ranks, axis=0)
-
-    return consensus_rank
+    return spearman, kendall, top_k_jaccard
 
 
-# ====================
-# Detection Evaluation
-# ====================
+def consensus_percentile_rank(scores_by_name):
+    ranks = [pd.Series(scores).rank(pct=True).to_numpy() for scores in scores_by_name.values()]
+    return np.mean(ranks, axis=0)
+
 
 def precision_at_k(y_true, scores, k):
     top = np.argsort(scores)[-k:]
@@ -96,15 +84,20 @@ def precision_at_k(y_true, scores, k):
 def detection_metrics(y_true, scores, k=20):
     y_true = np.asarray(y_true, dtype=bool)
     scores = np.asarray(scores, dtype=float)
-    n_pos = int(y_true.sum())
 
-    metrics = {"roc_auc": np.nan, "pr_auc": np.nan, f"precision_at_{k}": np.nan, "pr_baseline": np.nan, "n_pos": n_pos}
+    if y_true.shape != scores.shape:
+        raise ValueError("y_true and scores have different shapes")
+
+    n_pos = int(y_true.sum())
+    pr_key = f"precision_at_{k}"
+
+    metrics = {"roc_auc": np.nan, "pr_auc": np.nan, pr_key: np.nan, "pr_baseline": np.nan, "n_pos": n_pos}
 
     if 0 < n_pos < len(y_true):
         metrics["roc_auc"] = roc_auc_score(y_true, scores)
         metrics["pr_auc"] = average_precision_score(y_true, scores)
         metrics[f"precision_at_{k}"] = precision_at_k(y_true, scores, k)
-        metrics["pr_baseline"] = n_pos / len(y_true) # random detector
+        metrics["pr_baseline"] = n_pos / len(y_true)
 
     return metrics
 
@@ -114,22 +107,38 @@ def threshold_metrics(y_true, y_pred):
     return {"precision": precision, "recall": recall, "f1": f1, "n_flagged": y_pred.sum()}
 
 
-# ==========
-# Aggegation
-# ==========
-
-def top_anomaly_mean(x, k):
-    return np.sort(x, 1)[:, -k:].mean(1)
+def top_k_scores_mean(scores, k):
+    scores = np.asarray(scores)
+    top_k = np.partition(scores, -k, axis=1)[:, -k:]
+    return top_k.mean(axis=1)
 
 
-def aggregate(err, method, k=5, eps=1e-6):
-    """[N, F, T] --> [N,] """
-    if method == "q95_top5":
-        feature_err = np.quantile(err, 0.95, axis=2)
-        return top_anomaly_mean(feature_err / (np.median(feature_err, axis=0) + eps), k)
+def aggregate_err(err, time_aggregation="mean", feature_aggregation="topk_mean", k=5, eps=1e-6):
+    err = np.asarray(err, dtype=float)
+    time_reducers = {"max": np.max, "mean": np.mean, "median": np.median}
 
-    if method == "log_top5":
-        feature_err = np.log(err.mean(axis=2) + eps)
-        return top_anomaly_mean(feature_err - np.median(feature_err, axis=0), k)
+    feature_err = time_reducers[time_aggregation](err, axis=2)
+    baseline = np.median(feature_err, axis=0)
+    feature_scores = np.log(feature_err + eps) - np.log(baseline + eps)
 
-    raise ValueError(f"Unknown aggregation '{method}'")
+    if feature_aggregation == "max":
+        return np.max(feature_scores, axis=1)
+    if feature_aggregation == "mean":
+        return np.mean(feature_scores, axis=1)
+    if feature_aggregation == "median":
+        return np.median(feature_scores, axis=1)
+    if feature_aggregation == "topk_mean":
+        return top_k_scores_mean(feature_scores, k)
+    if feature_aggregation == "logmeanexp":
+        return logsumexp(feature_scores, axis=1) - np.log(feature_scores.shape[1])
+
+
+def reconstruction_loss(x_hat, x, loss="mse", eps=1e-12, delta=1.0):
+    if loss == "mse":
+        return ((x_hat - x)**2).mean(dim=(1, 2))
+    if loss == "mae":
+        return (x_hat - x).abs().mean(dim=(1, 2))
+    if loss == "rmse":
+        return torch.sqrt(((x_hat - x) ** 2).mean(dim=(1, 2)) + eps)
+    if loss == "huber":
+        return F.huber_loss(h_hat, reduction="none", delta=delta).mean(dim=(1, 2))

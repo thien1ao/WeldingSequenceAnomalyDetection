@@ -6,7 +6,9 @@ from src.utils.torch_utility import PyTorchUtils
 class LSTMAutoencoder(nn.Module):
     def __init__(self, n_features, cfg):
         super().__init__()
-        hidden, latent, num_layers = cfg["hidden_size"], cfg["latent"], cfg["num_layers"]
+        hidden = cfg["hidden_size"]
+        latent = cfg["latent"]
+        num_layers = cfg["num_layers"]
         dropout = cfg["dropout"] if num_layers > 1 else 0.0
 
         self.encoder = nn.LSTM(n_features, hidden, num_layers, batch_first=True, dropout=dropout)
@@ -39,8 +41,3 @@ class LSTMAE(PyTorchUtils):
         x_hat = torch.cat([self.net_(self.to_device(b)).cpu() for b in loader])
 
         return x.numpy().transpose(0, 2, 1), x_hat.numpy().transpose(0, 2, 1)
-        
-        
-    
-
-    

@@ -3,12 +3,8 @@ import json
 
 import pandas as pd
 
-from src.metrics import agreement_matrix
-from ..helpers import scores_to_ranks, get_detectors, validate_sequence_indices, augment_enabled, subdir
-
-
-def augment_enabled(cfg):
-    return cfg["augment"]["enabled"]
+from src.metrics import pairwise_rank_agreement
+from src.helpers import scores_to_ranks, get_detectors, validate_sequence_indices, augment_enabled, subdir
 
 
 def augment_seeds(cfg):
@@ -30,7 +26,7 @@ def save_resampler_metrics(scores_by_method, top_k, out_dir):
     for detector in get_detectors(scores_by_method[methods[0]]):
         detector_ranks = {method: ranks[method][detector].to_numpy() for method in methods}
 
-        spearman, kendall, overlap = agreement_matrix(detector_ranks, k=top_k)
+        spearman, kendall, overlap = pairwise_rank_agreement(detector_ranks, k=top_k)
 
         metrics = pd.concat({"spearman": spearman, "kendall": kendall, f"top{top_k}_overlap": overlap})
         metrics.to_csv(subdir(out_dir, "metrics") / f"resamplers_{detector}.csv")

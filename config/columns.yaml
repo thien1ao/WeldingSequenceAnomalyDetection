@@ -1,0 +1,12 @@
+ein: "[72_1]S7-Schweißmaschine - Schweißen EIN (M215_0)"
+exclude:
+  - Dicke
+  - Breite
+  - Materialnummer
+  - Kohlenstoffgehalt
+  - Sollwert
+  - Einspeisung L1 Spannung
+  - Einspeisung L2 Spannung
+  - Einspeisung L3 Spannung
+  - Schweißspannung_HKS
+  - Tischverstellung

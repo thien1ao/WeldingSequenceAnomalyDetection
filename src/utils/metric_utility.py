@@ -1,42 +1,35 @@
 import numpy as np
 import pandas as pd
 
-from src.metrics import agreement_matrix, compute_thresholds, detection_metrics, compute_robust_threshold, threshold_metrics
+from src.metrics import pairwise_rank_agreement, get_thresholds, detection_metrics, robust_threshold, threshold_metrics
 from src.helpers import get_detectors, scores_to_ranks, subdir
 from src.constants import GROUP
 
 
-# ===================
-# Baseline Evaluation
-# ===================
-
 def threshold_summary(scores, k=3, percentile=95):
-    scores = np.asarray(scores, dtype=float)
-    threshold_values = compute_thresholds(scores, k, percentile)
-
     summary = []
-
-    for method, threshold in threshold_values.items():
+    
+    for method, threshold in get_thresholds(scores, k, percentile).items():
         anomalies = scores >= threshold
-        n_anomalies = anomalies.sum()
 
-        n_anom = int(n_anomalies)
-        frac_anomlies = float(anomalies.mean())
-
-        tmp = {"method": method, "threshold": threshold, "n_anomalies": n_anom, "frac_anomalies": frac_anomlies}
-        summary.append(tmp)
+        summary.append({
+            "method": method,
+            "threshold": threshold,
+            "n_anomalies": int(anomalies.sum()),
+            "frac_anomalies": float(anomalies.mean()),
+        })
 
     return pd.DataFrame(summary).set_index("method")
 
 
 def save_agreement(scores, ranks, detectors, method, top_k, out_dir):
-    matrices = agreement_matrix({d: ranks[d].to_numpy() for d in detectors}, top_k)
+    matrices = pairwise_rank_agreement({d: ranks[d].to_numpy() for d in detectors}, top_k)
 
     for name, matrix in zip(["spearman", "kendall", "topk"], matrices):
         matrix.to_csv(subdir(out_dir, "agreement") / f"agreement_{name}_{method}.csv")
 
     for group, subgroup in ranks.groupby(scores[GROUP]):
-        spearman, kendall, _ = agreement_matrix({d: subgroup[d].to_numpy() for d in detectors}, k=top_k)
+        spearman, kendall, _ = pairwise_rank_agreement({d: subgroup[d].to_numpy() for d in detectors}, k=top_k)
 
         spearman.to_csv(subdir(out_dir, "agreement") / f"agreement_spearman_{method}_group{group}.csv")
         kendall.to_csv(subdir(out_dir, "agreement") / f"agreement_kendall_{method}_group{group}.csv")
@@ -69,16 +62,12 @@ def save_metrics(scores, method, top_k, k, out_dir):
     save_consensus(ranks, scores, method, out_dir)
 
 
-# =======================
-# Augmentation Evaluation
-# =======================
-
 def save_threshold_metrics(scores, augmented, method, k, out_dir):
     y_true = scores.index.isin(augmented.index)
     rows = {}
 
     for detector in get_detectors(scores):
-        thresholds = scores.groupby(GROUP)[detector].transform(compute_robust_threshold, k)
+        thresholds = scores.groupby(GROUP)[detector].transform(robust_threshold, k)
         y_pred = (scores[detector] >= thresholds).to_numpy()
         rows[detector] = threshold_metrics(y_true, y_pred)
 
@@ -101,10 +90,6 @@ def save_detection_metrics(scores, augmented, method, out_dir):
     res.to_csv(subdir(out_dir, "metrics") / f"detection_metrics_{method}.csv")
     return res
 
-
-# ===============================
-# Augmentation Evaluation Summary
-# ===============================
 
 def aggregate_metrics(res_by_seed, metrics):
     results = pd.concat(res_by_seed, names=["seed"])
